@@ -6,7 +6,7 @@ function readData(){
     const data=localStorage.getItem(key)
     if(data)return checkState({history:[],overrides:{},book:[],...JSON.parse(data)})
   }catch(e){stored=false}
-  return validate({players:defaultRoster(),settings:copy(initial),matches:copy(openingDraw),book:[],history:[],overrides:{}})
+  return validate({players:defaultRoster(),settings:copy(initial),matches:copy(openingDraw),priorResults:[],book:[],history:[],overrides:{}})
 }
 function save(){
   try{localStorage.setItem(key,JSON.stringify(state));stored=true}catch(e){stored=false}
@@ -147,14 +147,20 @@ function ask(title,text,action,ok='确认'){
  afterConfirm=action
  dialog(title,`<p class="ask">${esc(text)}</p>`,foot('confirm',ok))
 }
-function commit(data,message,canUndo=false){
+function commit(data,message,canUndo=false,requireSave=false){
+ if(!Object.hasOwn(data,'priorResults'))data.priorResults=state.priorResults||[]
  if(!Object.hasOwn(data,'book'))data.book=state.book||[]
  if(!Object.hasOwn(data,'history'))data.history=state.history||[]
  if(!Object.hasOwn(data,'overrides'))data.overrides=state.overrides||{}
  validate(data)
+ if(requireSave){
+   try{localStorage.setItem(key,JSON.stringify(data));stored=true}
+   catch{return error('本机存储空间不足，未保存。请先备份。')}
+ }
  undoState=canUndo?state:null
  state=data
- save();dismiss();render();say(message)
+ if(!requireSave)save()
+ dismiss();render();say(message)
 }
 function toTab(k){
  if(tab==='players'&&draft&&JSON.stringify(draft)!==JSON.stringify(state.players)){

@@ -125,7 +125,7 @@
     ask('保存到本机排阵','把当前云端数据复制到本机。本机原赛程会归档，复制后两边独立记分。后续要继续多人记分，请从「我的活动」打开共享赛程。',safe(async()=>{
       const currentRoom=await api({action:'get',...credential})
       const prev=readData()
-      const next=checkState({...currentRoom.data,book:prev.book,history:[snapshotOf(prev),...prev.history]})
+      const next=checkState({...currentRoom.data,priorResults:prev.priorResults,book:prev.book,history:[snapshotOf(prev),...prev.history]})
       if(!localSet(key,JSON.stringify(next)))return say('本机空间不足，请下载备份。')
       location.replace('/')
     }),'保存副本')
@@ -168,7 +168,7 @@
   }
   function sharedPanel(){
     if(!room)return
-    $('tools').innerHTML=btn('export','导出','export','btn compact')+
+    $('tools').innerHTML=btn('export','导出','export','btn compact','','导出与备份')+
       (isHost()?btn('teamAdmin','管理','settings','btn')+btn('inviteTeam','邀请球友','users','btn primary'):
       room.trial?btn('inviteTeam','邀请试用','users','btn primary'):btn('teamInfo','记分说明','info','btn'))
     $('footer').innerHTML='<div>'+icon('saved',16)+'<span>云端记分 · 本次对阵已固定</span></div>'+
@@ -298,9 +298,10 @@
       document.body.className='sharedRoom'+(isHost()?' teamOwner':' teamGuest')
       document.title=state.settings.title+' · 羽局'
       // No local mutations in a shared room. The server independently enforces every write.
-      for(const k of ['launch','settings','restore','edit','tune','lock','smart','planTime','history','liveApply','liveReset','undo'])handlers[k]=teamInfo
+      for(const k of ['launch','settings','restore','priorImport','priorOnly','edit','tune','lock','smart','planTime','history','liveApply','liveReset','undo'])handlers[k]=teamInfo
       handlers.liveInfo=teamInfo
       $('file').disabled=true
+      $('priorFile').disabled=true
       window.scrollTo(0,0)
     }
     const personalOpen=$('rcChoose')?.value,filterId=$('filter')?.value

@@ -43,16 +43,31 @@ function scheduleRows({settings:s,players,matches}){
 }
 function downloadCSV(kind){
  const board=kind==='rank'
- const rows=kind==='elo'?[['排名','姓名','性别','开赛 Elo','已赛','胜','负','变化','最新 Elo','以往群赛胜场','以往群赛负场','以往群赛胜分合计'],...sheet.rows.map(p=>{
- const rec=recordFor(p)
- return [p.place,p.name,p.gender==='F'?'女':'男',p.rating,p.played,p.win,p.loss,p.delta,p.live,rec?.wins??'',rec?.losses??'',rec?.diff??'']
- })]:board?[['排名','球员','已赛','胜场','负场','胜率','得分','失分','净胜分'],...ranking(state,order).map(p=>[p.rank,p.name,p.played,p.win,p.loss,p.played?(p.rate*100).toFixed(1)+'%':'—',p.points,p.against,p.diff])]:
+ const rows=kind==='elo'?[['排名','姓名','性别','开赛 Elo','已赛','胜','负','变化','最新 Elo','以往群赛胜场','以往群赛负场','以往群赛胜分合计',
+   '首次名次','首次胜','首次负','首次胜分','第二次名次','第二次胜','第二次负','第二次胜分','第二次组别'],
+   ...sheet.rows.map(p=>[p.place,p.name,p.gender==='F'?'女':'男',p.rating,p.played,p.win,p.loss,p.delta,p.live,...priorColumns(p)])]:board?[['排名','球员','已赛','胜场','负场','胜率','得分','失分','净胜分'],...ranking(state,order).map(p=>[p.rank,p.name,p.played,p.win,p.loss,p.played?(p.rate*100).toFixed(1)+'%':'—',p.points,p.against,p.diff])]:
  scheduleRows(state)
  download(csvBlob(rows),kind==='elo'?'Elo明细.csv':board?'个人排名.csv':'全部赛程.csv')
 }
 function csvBlob(rows){
  const cell=x=>'"'+(typeof x==='string'&&/^[\s]*[=+@-]/.test(x)?"'":'')+String(x).replace(/"/g,'""')+'"'
  return new Blob(['\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'})
+}
+$('priorFile').onchange=async e=>{
+ const file=e.target.files[0]
+ if(!file)return
+ e.target.value=''
+ try{
+   if(file.size>16e6)throw Error('文件超过 16 MB。')
+   const content=(await file.text()).trimStart()
+   if(content.startsWith('{')){
+     const raw=JSON.parse(content)
+     if(raw.format==='yuju-prior-results'&&raw.version===1)return previewPrior(raw.players)
+     if(Array.isArray(raw.data?.priorResults))return previewPrior(raw.data.priorResults)
+     throw Error('这份备份没有以往群赛成绩，请选择战绩补录文件或 Elo 明细 CSV。')
+   }
+   previewPrior(parseRosterTable(content).flatMap(p=>p.prior?[p.prior]:[]))
+ }catch(err){error(err instanceof SyntaxError?'无法读取战绩文件，请重新选择。':err.message)}
 }
 $('file').onchange=async e=>{
  const file=e.target.files[0]
@@ -61,6 +76,7 @@ $('file').onchange=async e=>{
  try{
    if(file.size>16e6)throw Error()
    const raw=JSON.parse(await file.text())
+   if(raw.format==='yuju-prior-results'&&raw.version===1)return previewPrior(raw.players)
    if(raw.version===1){
      for(const p of raw.data.players){
        p.rating=recordFor(p)?.rating??1500
@@ -71,14 +87,15 @@ $('file').onchange=async e=>{
    raw.data.history??=[]
    raw.data.overrides??={}
    const data=checkState(raw.data)
-   ask('恢复活动备份',`载入「${data.settings.title}」，共 ${data.players.length} 人、${data.matches.length} 场，已记分 ${data.matches.filter(m=>m.score).length} 场。当前活动、历史记录和编辑中的名单将被备份中的内容替换。${raw.version===1?'旧版备份中的已知姓名按预设 Elo 导入，其他人从 1500 分开始。':''}`,()=>{
+   data.priorResults=mergePrior(state.priorResults,data.priorResults)
+   ask('恢复活动备份',`载入「${data.settings.title}」，共 ${data.players.length} 人、${data.matches.length} 场，已记分 ${data.matches.filter(m=>m.score).length} 场。本机当前赛程、历史活动和编辑中的名单会被替换。以往群赛成绩按姓名合并保留。${raw.version===1?'旧版备份中的已知姓名按预设 Elo 导入，其他人从 1500 分开始。':''}`,()=>{
      tab='schedule';current=0;draft=null
      commit(data,'备份已恢复',true)
    },'确认恢复')
  }catch{error('无法读取活动。请选择从羽局下载的有效 JSON 备份。')}
 }
 Object.assign(handlers,{
- export:exportMenu,poster:sharePoster,csv:downloadCSV,image:name=>download($('shareImg').src,name+'.png'),
+ priorImport:()=>$('priorFile').click(),export:exportMenu,poster:sharePoster,csv:downloadCSV,image:name=>download($('shareImg').src,name+'.png'),
  backup:()=>download(new Blob([JSON.stringify({version:3,data:state})],{type:'application/json'}),'Elo活动备份.json'),
  restore:()=>$('file').click()
 })

@@ -45,7 +45,7 @@
   handlers.phoneLoad = () => {
     if (unchanged) return dismiss()
     const history = pristine ? [] : [snapshotOf(state), ...state.history]
-    const next = checkState({...incoming, history, book: state.book})
+    const next = checkState({...incoming, history, book: state.book, priorResults: state.priorResults || []})
     tab = 'schedule'
     draft = null
     current = next.matches.find(m => !m.score)?.r ?? 0

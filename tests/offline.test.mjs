@@ -11,7 +11,8 @@ assert.ok(bundle, 'Run npm run build:client before the offline tests')
 const start = compileFunction(bundle + `
 ;return {initial, defaultRoster, setPeriods, plan, generate, repair,
    gameType, ids, mid, required, elo, ranking, liveProgress, eventRecap,
-   handlers, changeScore, get state() { return state }}`,
+   handlers, changeScore, priorFor, parseRosterTable,
+   capture(fn) { download = fn }, get state() { return state }}`,
   ['window', 'document', 'localStorage', 'setTimeout', 'clearTimeout'])
 
 function boot(storage = new Map()) {
@@ -31,6 +32,94 @@ function boot(storage = new Map()) {
   const app = start(window, document, localStorage, () => {}, () => {})
   return { app, el }
 }
+
+async function upload(fileInput, content) {
+  await fileInput.onchange({target:{files:[{text:async()=>content}]}})
+}
+const priorFile = JSON.stringify({format:'yuju-prior-results',version:1,players:[
+  {name:'球员01',one:[4,5,3,6],two:[4,3,5,-7,'A']},
+  {name:'球员02',two:[5,3,5,-12,'B']},
+  {name:'球员03',one:null,two:null}
+]})
+
+test('只补战绩可重入，保留现有比分、名单、开赛分和下次手动分',async()=>{
+  const saved=new Map()
+  const {app,el}=boot(saved)
+  const p=app.state.players[0]
+  app.state.matches[0].score=[21,18]
+  app.state.overrides[p.id]=1700
+  const before=structuredClone(app.state)
+  for(const picker of ['priorFile','file']) {
+    await upload(el(picker),priorFile)
+    assert.match(el('modal').innerHTML,/当前名单匹配 2 人/)
+    app.handlers.confirm()
+    assert.deepEqual({...app.state,priorResults:[]},before)
+    assert.equal(app.priorFor(p).wins,8)
+    assert.equal(app.priorFor(p).losses,8)
+    assert.equal(app.priorFor(p).diff,-1)
+    assert.equal(app.state.priorResults.length,2)
+    assert.match(el('screen').innerHTML,/8 胜 8 负/)
+  }
+  const again=boot(saved)
+  again.app.handlers.detail(p.id)
+  assert.match(again.el('modal').innerHTML,/A 组 · 第 4 名/)
+  assert.equal(again.app.priorFor(p).wins,8)
+  assert.equal(again.app.priorFor(app.state.players[2]),null)
+})
+
+test('完整 CSV、Excel 复制、JSON 换设备和重新录入三列都保留两次名次',async()=>{
+  const {app,el}=boot()
+  await upload(el('priorFile'),priorFile)
+  app.handlers.confirm()
+  let file
+  app.capture(blob=>{file=blob})
+  app.handlers.csv('elo')
+  const csv=await file.text()
+  const table=app.parseRosterTable(csv)
+  assert.equal(table.length,16)
+  assert.deepEqual(table[0].prior.two,[4,3,5,-7,'A'])
+  assert.equal(table[1].prior.one,null)
+  assert.equal(table[2].prior,undefined)
+  const tsv=csv.replaceAll('"','').replaceAll(',','\t')
+  assert.deepEqual(app.parseRosterTable(tsv),table)
+  app.handlers.backup()
+  const backup=await file.text()
+  const restored=boot()
+  await upload(restored.el('file'),backup)
+  restored.app.handlers.confirm()
+  assert.deepEqual(restored.app.state.priorResults,app.state.priorResults)
+  const fresh=boot()
+  for(const text of [csv,table.map(p=>[p.name,p.sex,p.value].join(' ')).join('\n')]){
+    fresh.app.handlers.tab('players')
+    fresh.el('replace').checked=true
+    fresh.el('batch').value=text
+    fresh.app.handlers.parse()
+    fresh.app.handlers.savePlayers()
+    assert.deepEqual(fresh.app.state.priorResults,app.state.priorResults)
+    assert.ok(fresh.app.state.players.every(p=>!Object.hasOwn(p,'pendingPrior')))
+  }
+})
+
+test('旧 CSV 汇总不会覆盖明细，历史为空不会拿本场胜负填充',async()=>{
+  const {app,el}=boot()
+  const old='1,球员01,男,1500,1,1,0,12,1512,8,8,-1'
+  const p=app.state.players[0]
+  await upload(el('priorFile'),old)
+  app.handlers.confirm()
+  assert.equal(app.priorFor(p).losses,8)
+  assert.equal(app.priorFor(p).one,undefined)
+  await upload(el('priorFile'),priorFile)
+  app.handlers.confirm()
+  await upload(el('priorFile'),old)
+  app.handlers.confirm()
+  assert.equal(app.priorFor(p).one[0],4)
+  assert.equal(app.parseRosterTable('1,甲,男,1500,1,1,0,12,1512,,,')[0].prior,undefined)
+  assert.throws(()=>app.parseRosterTable('甲 女 1300\n甲 男 1500'),/重复/)
+  assert.throws(()=>app.parseRosterTable('甲,女,1500,-2,4,1'),/无效/)
+  const before=structuredClone(app.state)
+  await upload(el('priorFile'),priorFile.replace('"A"','"<svg>"'))
+  assert.deepEqual(app.state,before)
+})
 
 // Check the actual fixtures independently of the planner's aggregate counts.
 function checkSchedule(app, data, count) {

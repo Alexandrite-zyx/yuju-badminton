@@ -15,15 +15,15 @@ function shortRecord(result){
 function strengthTable(){
  const rows=sheet.rows
  const stage=finished()?'实时更新':'开赛分'
- $('screen').innerHTML=`<div class="sectionTitle"><h2>Elo 实力榜</h2><span class="count">${stage}</span><div class="actions">${btn('method','评分规则','info','btn')}${btn('poster','导出长图','photo','btn primary','elo')}</div></div>
+ $('screen').innerHTML=`<div class="sectionTitle rosterHead"><h2>Elo 实力榜</h2><span class="count">${stage}</span><div class="actions">${btn('priorImport','导入战绩','download','btn evidenceCol')}${btn('method','评分规则','info','btn')}${btn('poster','导出长图','photo','btn primary','elo')}</div></div>
  <p class="rosterTip">${finished()?'按最新实力分排序。点姓名查看逐场变化或点击「本次排名」查看胜场榜。':'按开赛分排序。点姓名可查看群赛记录或调整 Elo。'}</p>
  <div class="tablewrap power"><table><thead><tr><th>排名</th><th>球员</th><th>最新 Elo</th><th>本次变化</th><th>开赛分</th><th>本次胜负</th><th class="evidenceCol">以往群赛</th><th>详情</th></tr></thead>
  <tbody>${rows.map(p=>{
-   const bg=recordFor(p)
+   const bg=priorFor(p)
    return `<tr><td><b class="place p${p.place}">${p.place}</b></td><td><button class="person" data-action="detail" data-id="${p.id}">${avatar(p)}<span><strong>${esc(p.name)}</strong></span></button></td>
    <td><button class="totalElo" data-action="detail" data-id="${p.id}">${p.live}</button></td>
    <td class="${hue(p.delta)}">${signed(p.delta)}</td><td>${p.rating}</td><td>${p.played?p.win+' 胜 '+p.loss+' 负':'—'}</td>
-   <td class="evidenceCol">${bg&&(bg.one||bg.two)?bg.wins+' 胜 '+bg.losses+' 负':'暂无记录'}</td><td>${btn('detail','查看记录','','plain',p.id)}</td></tr>`
+   <td class="evidenceCol">${bg?bg.wins+' 胜 '+bg.losses+' 负':'暂无记录'}</td><td>${btn('detail','查看记录','','plain',p.id)}</td></tr>`
  }).join('')}</tbody></table></div>
  <p class="caption">点球员姓名可调整 Elo。首次记分后，本次排阵固定使用开赛分，手动调整只影响下一次活动。</p>`
 }
@@ -40,14 +40,15 @@ function method(){
  </div>`,'',true)
 }
 function detail(id){
- const p=sheet.byId.get(id),bg=recordFor(p)
+ const p=sheet.byId.get(id),bg=priorFor(p)
  const rounds=state.matches.filter(m=>m.score&&ids(m).includes(id)).sort((a,b)=>a.r-b.r)
  dialog(`${p.name} · 实力记录`,`<div class="metrics entryMetrics"><div><b>${p.rating}</b>开赛 Elo</div><div><b class="${hue(p.delta)}">${signed(p.delta)}</b>本次变化</div><div><b>${p.live}</b>最新 Elo</div></div>
  <div class="help">
- ${bg&&(bg.one||bg.two)?`<h3>以往群赛</h3>
+ ${bg?`<h3>以往群赛 · ${bg.wins} 胜 ${bg.losses} 负</h3>
+ ${bg.totals?`<p>累计胜分 ${signed(bg.diff)} · 原表仅有汇总</p>`:`
  <div class="record"><span>未分组</span><b>${shortRecord(bg.one)}</b></div>
  <div class="record"><span>分组赛</span><b>${shortRecord(bg.two)}</b></div>
- `:''}
+ `}`:''}
  <h3>本次比赛 · ${p.win} 胜 ${p.loss} 负</h3>
  ${Object.hasOwn(state.overrides||{},id)?`<p>下次活动已手动指定为 ${state.overrides[id]} 分。</p>`:''}
  ${rounds.length?rounds.map(m=>{

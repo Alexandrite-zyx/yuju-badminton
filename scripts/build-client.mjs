@@ -8,7 +8,7 @@ const read = file => readFileSync('client/' + file, 'utf8').replaceAll('\r\n', '
 const styles = ['style', 'history', 'events', 'periods', 'recap', 'pace', 'live']
 const modules = [
   'icons', 'scheduler', 'model', 'ratings', 'locked', 'women', 'triple-attendance',
-  'triples', 'repair', 'app', 'live', 'live-view', 'pace', 'periods', 'forms', 'board',
+  'triples', 'repair', 'app', 'live', 'live-view', 'pace', 'periods', 'prior-results', 'roster-table', 'forms', 'board',
   'events', 'history', 'poster', 'recap-model', 'recap-poster', 'recap', 'recap-detail', 'export'
 ]
 const demo = Array.from({ length: 16 }, (_, i) => {

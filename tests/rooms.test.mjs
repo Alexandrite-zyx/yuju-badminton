@@ -265,11 +265,12 @@ test('Variable courts, women’s doubles, 3v3 and prior scores survive publishin
   Object.assign(ordinary,{score:[21,18],finishedAt:stamp,lock:true})
   data.liveStarts = {0:stamp-13*60*1000}
   data.history = [{private:'test-previous-activity'}]
+  data.priorResults = [{name:'test-prior-results',one:[1,5,3,8]}]
   data.book = [{private:'test-address-book'}]
   data.players[0].bio = 'test-private-notes'
   const {token} = await ok({action:'create',data},owner)
   const view = await watch(token)
-  assert.doesNotMatch(JSON.stringify(view),/test-previous-activity|test-address-book|test-private-notes/)
+  assert.doesNotMatch(JSON.stringify(view),/test-previous-activity|test-address-book|test-private-notes|test-prior-results/)
   assert.deepEqual(view.data.settings,data.settings)
   assert.deepEqual(view.data.liveStarts,data.liveStarts)
   assert.equal(game(view,slot(ordinary)).finishedAt,stamp)

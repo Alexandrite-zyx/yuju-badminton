@@ -124,6 +124,8 @@ function updateEvent(ps,s,fresh=false){
  if(!s.title||!s.start)return error('请填写活动名称和开始时间。')
  const pl=plan(ps.length,s)
  if(pl.error)return error(pl.error)
+ const priorResults=priorFromRoster(ps)
+ ps=ps.map(({pendingPrior,...p})=>p)
  const rosterChanged=ps.length!==state.players.length||ps.some((p,i)=>p.id!==state.players[i].id)
  const past=plan(state.players.length,state.settings)
  const held=state.matches.filter(required)
@@ -139,6 +141,7 @@ function updateEvent(ps,s,fresh=false){
   const nextRoster=f||rosterChanged?carry(ps,state):{players:copy(ps),book:state.book||[]}
   const next=f||changed?generate(nextRoster.players,s,f?[]:held,undefined,f?[]:state.matches) : validate({settings:s,players:nextRoster.players,matches:state.matches})
   if(!f&&!rosterChanged&&state.liveStarts&&s.date===state.settings.date&&s.start===state.settings.start&&pl.rounds===past.rounds)next.liveStarts=copy(state.liveStarts)
+  next.priorResults=priorResults
   next.book=nextRoster.book
   if(f)archivePrevious(next)
   if(f||rosterChanged)current=0
@@ -191,20 +194,20 @@ function roster(){
  }
 }
 function bulk(){
- dialog('批量录入球员',`<p class="tip">每行一名球员，依次填写姓名、性别、Elo，用空格或逗号分隔。只写姓名将沿用同名球员的性别和最新 Elo，陌生姓名默认为男、1500 分。</p>
+ dialog('批量录入球员',`<p class="tip">可直接粘贴完整的「Elo 明细 CSV」或 Excel 表格，保留以往群赛成绩。也可每行填写姓名、性别、Elo，用空格或逗号分隔。只粘贴这三列会保留本机同名战绩，无法带入其他设备的历史。</p>
  <textarea id="batch" rows="8" placeholder="王林 男 1580&#10;陈琪 女 1620&#10;阿杰 男 1500&#10;小羽 女 1500"></textarea>
- <label class="newRound"><input id="replace" type="checkbox" checked>替换编辑中的名单</label>`,foot('parse','填入名单','check'))
+ <label class="newRound"><input id="replace" type="checkbox" checked>替换编辑中的名单</label>`,btn('priorOnly','只补战绩','','btn push')+foot('parse','填入名单','check'))
+}
+function priorFromRoster(players){
+ const rows=players.filter(p=>p.pendingPrior?.name===p.name.trim()).map(p=>p.pendingPrior)
+ return mergePrior(state.priorResults,normalizePrior(rows))
 }
 function parseBatch(){
- const lines=$('batch').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)
- if(!lines.length)return error('请先粘贴名单。')
  const known=tally(state)
- const items=lines.map((line,i)=>{
-   const [name,sex,value,extra]=line.split(/[\s,，、]+/)
-   const prior=known.get(name)||recordFor({name})
-   const g=sex??prior?.gender??'男',v=value??prior?.rating??1500
-   if(!name||name.length>16||!['男','女','M','F'].includes(g.toUpperCase())||!num(+v,-50000,50000)||extra!==undefined)throw Error(`第 ${i+1} 行格式有误，请按“姓名 男 1500”填写。`)
-   return {...newPlayer(name,['男','M'].includes(g.toUpperCase())?'M':'F',+v),manual:value!==undefined}
+ const items=parseRosterTable($('batch').value).map(({name,sex,value,prior})=>{
+   const existing=known.get(name)||recordFor({name})
+   const g=sex??existing?.gender??'男',v=value??existing?.rating??1500
+   return {...newPlayer(name,['男','M'].includes(g.toUpperCase())?'M':'F',v),manual:value!==undefined,...prior?{pendingPrior:prior}:{}}
  })
  const list=($('replace').checked?[]:draft).concat(items)
  if(list.length>64)return error('最多支持 64 人。')
@@ -215,7 +218,7 @@ Object.assign(handlers,{
  apply:()=>commit(preview,'排阵已应用，可点撤销恢复',true),
  settings:settingsForm,
  saveSettings:()=>updateEvent(tab==='players'?validateRoster():state.players,getSettings()),
- bulk,parse:parseBatch,add:()=>{
+ bulk,parse:parseBatch,priorOnly:()=>previewPrior(parseRosterTable($('batch').value).flatMap(p=>p.prior?[p.prior]:[])),add:()=>{
    if(draft.length>=64)return say('最多支持 64 人')
    draft.push(newPlayer());roster();$('roster').lastElementChild.querySelector('input').focus()
  },

@@ -3,6 +3,7 @@ let proposal=null
 function checkState(data){
  validate(data)
  checkArchives(data)
+ data.priorResults=normalizePrior(data.priorResults??[])
  if(data.settings.date&&(typeof data.settings.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(data.settings.date)||!Number.isFinite(Date.parse(data.settings.date))||new Date(data.settings.date).toISOString().slice(0,10)!==data.settings.date))throw Error('活动日期错误。')
  if(data.book!=null&&(!Array.isArray(data.book)||data.book.some(p=>!p||!num(p.rating,-50000,50000)||!['M','F'].includes(p.gender)||typeof p.name!=='string'||!p.name.trim()||p.name.length>16||typeof p.id!=='string'||!/^[a-zA-Z0-9_-]{1,40}$/.test(p.id))))throw Error('历史名单无效。')
  if(data.overrides!=null&&(typeof data.overrides!=='object'||Array.isArray(data.overrides)||Object.entries(data.overrides).some(([id,v])=>!data.players.some(p=>p.id===id)||!num(v,-50000,50000))))throw Error('自定义分数无效。')
@@ -99,6 +100,7 @@ function proposalData(){
    seen.add(p.name)
  }
  const result=generate(players,copy(proposal.settings))
+ result.priorResults=priorFromRoster(selectedEntries())
  const joined=new Set(players.map(p=>p.id))
  result.book=[...tally(state).values()].filter(p=>!joined.has(p.id)&&!seen.has(p.name))
  return result

@@ -133,6 +133,7 @@ dialog[open]{display:flex;flex-direction:column}
 .dialogHead .ib{margin-right:-6px}
 .dialogBody h3{font-size:16px}
 .dialogFoot .btn{min-height:43px}
+.dialogFoot:has([data-action=priorOnly]){flex-wrap:wrap}
 #error:not(:empty){margin-top:15px;padding:10px 12px;background:#fff2ed;color:#ad3e1b;font-size:14px;border-radius:10px}
 .hint{background:#edf9f3;border-radius:12px;padding:13px 16px;line-height:1.8;color:#125c49;font-size:14px}
 .hint.warning{color:#a55422;background:#fff3e8}
