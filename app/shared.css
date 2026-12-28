@@ -1,0 +1,84 @@
+
+#teamLoad,.teamBoot main,.teamBoot header{display:none}
+.teamBoot #teamLoad{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:20px;padding:24px;min-height:80vh;text-align:center}
+#teamLoad strong{color:var(--green);font-size:32px}
+.signIn{display:inline-flex;align-items:center;text-decoration:none;justify-content:center}
+#syncTop+.banner{margin-top:0}
+#syncTop{padding-block:18px}
+.localBar,.sharedBar,.syncActions,.modeLabel,.myHead,.myTip,.roomOption,.roomRow,.teamName,.myRow,.scoreRead div{display:flex;align-items:center;gap:12px}
+.localBar,.sharedBar,.myRow,.roomRow,.scoreRead div{justify-content:space-between}
+.syncActions{gap:18px}
+.modeLabel{color:#085740;gap:8px}
+.modeLabel>span,#roomStatus{font-size:14px;color:#536b63;margin-left:5px}
+#roomStatus{font-variant-numeric:tabular-nums}
+#roomStatus.offline{color:#ab4820}
+.syncActions .plain{color:var(--deep);font-weight:600;min-height:38px}
+.sharedBar .syncActions{gap:8px}
+.sharedBar .plain span{max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.roomTitle{display:grid;gap:5px;margin:0 0 15px;padding:16px 18px;border-radius:12px;background:#e9f7f0;overflow-wrap:anywhere;color:#084f3d}
+.roomTitle strong{font-size:18px}
+.roomTitle small,.roomRow small,.roomOption small,.myStats small,.myRow small{display:block;font-size:14px;color:#536c62;font-weight:400}
+.roomOption,.roomRow,.myRow{width:100%;padding:14px 5px;border-bottom:1px solid var(--line);text-align:left;color:#18342f}
+.roomOption span,.roomRow span,.myRow span{min-width:0;overflow-wrap:anywhere}
+.roomRow em{color:#087552;font-size:14px;font-weight:600;flex-shrink:0;font-style:normal}
+.roomRow:hover,.roomOption:hover,.teamName:hover,.myRow:hover{background:#f5faf7}
+.roomOption .icon{color:var(--green)}
+.roomOption.danger .icon,.roomOption.danger b{color:#ab4820}
+.roomOption small,.roomRow small{margin-top:4px}
+.invite{text-align:center}
+.invite .inviteQR{width:min(245px,100%);height:auto;display:block;margin:auto}
+.invite .roomTitle{margin-bottom:0}
+.invite input{width:100%;margin-top:10px;font-size:16px;color:#205248}
+.invite p.caption{font-size:14px;text-align:left}
+.teamNames,.myStats{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:16px}
+.teamName,.myStats,.myGames,.chooseBox,.scoreRead{background:white;border-radius:14px;border:1px solid var(--line)}
+.teamName{padding:12px 10px;gap:9px;justify-content:flex-start;overflow-wrap:anywhere;text-align:left}
+.teamName span:last-child{min-width:0}
+.teamName.selected{border-color:var(--green);background:#e8faf2}
+.myHead,.chooseBox{margin-top:28px}
+.myHead h2{overflow-wrap:anywhere}
+.myStats{grid-template-columns:repeat(4,minmax(0,1fr));padding:22px 0;text-align:center}
+.myStats>div+div{border-left:1px solid var(--line)}
+.myStats strong{font-size:23px;color:#14392f;font-variant-numeric:tabular-nums}
+.myTip{margin:18px 0 12px;color:#035b47;font-size:15px;gap:6px;font-weight:600}
+.myGames{overflow:hidden}
+.myRow{padding:16px 22px;font-size:15px}
+.myRow:last-child{border:0}
+.myRow.next{background:#e5f6ec}
+.myRow b{display:block;margin:6px 0 3px}
+.myRow>strong{font-size:16px;flex-shrink:0;color:var(--green)}
+.myRow>strong.down{color:#aa4523}
+.chooseBox{padding:36px 18px;text-align:center}
+.chooseBox p{margin:8px 0 22px;color:var(--muted)}
+.scoreRead{margin-bottom:12px}
+.scoreRead div{padding:14px 20px;overflow-wrap:anywhere}
+.scoreRead div+div{border-top:1px solid var(--line)}
+.scoreRead strong{color:var(--deep);font-size:24px}
+.sharedRoom :is([data-action=smart],[data-action=planTime],[data-action=edit],[data-action=lock],[data-action=tune],[data-action=liveInfo],[data-action=restore],.evidenceCol){display:none!important}
+.sharedRoom :is(.scoreBtn,.btn):disabled,.btn:disabled{opacity:.62;cursor:wait}
+.sharedRoom .dialogBody .exportGrid:last-of-type+.caption{display:none}
+.sharedRoom .sectionTitle .actions{margin-left:auto}
+.sharedRoom footer{flex-wrap:wrap}
+@media(max-width:890px){.modeLabel>span{display:none}.syncActions{gap:13px}.modeLabel{font-size:15px}}
+@media(max-width:690px){
+ #syncTop{padding-block:10px}
+ .localBar .modeLabel{display:none}
+ .syncActions{flex:1;justify-content:space-between;gap:8px}
+ .localBar .btn{padding-inline:12px;min-height:38px}
+ .sharedBar .syncActions{flex:0;justify-content:flex-end;gap:1px}
+ .myStats{gap:0;padding:16px 0}.myStats strong{font-size:18px}.myStats small{font-size:13px}
+ .myHead{gap:8px;margin-top:18px}.myHead h2{font-size:19px}.myHead .btn{padding-inline:11px}
+ .myRow{padding:14px}.myRow small,.myTip{font-size:14px}
+ .teamNames{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .sharedBar{gap:5px}.sharedBar .modeLabel{gap:5px}.sharedBar .plain span{max-width:34vw}
+ .sharedBar .modeLabel b{font-size:14px}#roomStatus{margin:0;font-size:13px}
+ .teamOwner .utilities .icon{display:none}
+ .topbar nav button{white-space:nowrap;min-width:0}
+}
+@media(max-width:430px){
+ .syncActions .plain .icon,.sharedBar .modeLabel .icon{display:none}
+ .localBar .btn{padding-inline:10px}
+ .topbar nav button{font-size:14px}
+ .sharedRoom .utilities .btn{padding-inline:10px}
+}
+@media(max-width:365px){.topbar nav button{font-size:13px}.syncActions .btn .icon{display:none}.modeLabel b{display:none}.myRow small{font-size:13px}.myHead .icon{display:none}}

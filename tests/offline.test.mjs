@@ -1,0 +1,200 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { compileFunction } from 'node:vm'
+
+// Exercise the shipped single-file app, including its handler registration and
+// initial render, without browser state, network requests or real timers.
+const html = readFileSync(new URL('../dist/offline.html', import.meta.url), 'utf8')
+const bundle = html.match(/<script>([\s\S]+?)<\/script>/)?.[1]
+assert.ok(bundle, 'Run npm run build:client before the offline tests')
+const start = compileFunction(bundle + `
+;return {initial, defaultRoster, setPeriods, plan, generate, repair,
+   gameType, ids, mid, required, elo, ranking, liveProgress, eventRecap,
+   handlers, changeScore, get state() { return state }}`,
+  ['window', 'document', 'localStorage', 'setTimeout', 'clearTimeout'])
+
+function boot(storage = new Map()) {
+  const nodes = new Map()
+  function el(id) {
+    if (!nodes.has(id)) nodes.set(id, {
+      style: {}, value: '', open: false,
+      get valueAsNumber() { return this.value === '' ? NaN : Number(this.value) },
+      showModal() { this.open = true }, close() { this.open = false },
+      select() {}, scrollIntoView() {}, querySelector() { return el('child') },
+    })
+    return nodes.get(id)
+  }
+  const window = { scrollTo() {}, setInterval() {}, addEventListener() {} }
+  const document = { getElementById: el, addEventListener() {} }
+  const localStorage = { getItem: k => storage.get(k), setItem: (k,v) => storage.set(k,v) }
+  const app = start(window, document, localStorage, () => {}, () => {})
+  return { app, el }
+}
+
+// Check the actual fixtures independently of the planner's aggregate counts.
+function checkSchedule(app, data, count) {
+  const { settings, players, matches } = data
+  const { slots } = app.plan(players.length, settings)
+  const appearances = new Map(players.map(p => [p.id, []]))
+  const occupied = new Set()
+  for (const m of matches) {
+    assert.ok(m.c >= 0 && m.c < slots[m.r].courts)
+    assert.ok(!occupied.has(app.mid(m)), 'court double-booked')
+    occupied.add(app.mid(m))
+    for (const id of app.ids(m)) appearances.get(id).push(m.r)
+  }
+  for (const rounds of appearances.values()) {
+    assert.equal(rounds.length, count)
+    assert.equal(new Set(rounds).size, count, 'player double-booked')
+    rounds.sort((a,b) => a-b)
+    const limit = settings.maxRun
+    if (limit) for (let i = limit; i < rounds.length; ++i) {
+      assert.ok(rounds[i] - rounds[i-limit] > limit, 'too many consecutive matches')
+    }
+  }
+}
+
+test('15 人三片场在连打上限内首轮满场，安排混双和女双', () => {
+  const { app } = boot()
+  const players = app.defaultRoster()
+  players.splice(players.findIndex(p => p.gender === 'M'), 1)
+  const settings = { ...app.initial, play: 12, gap: 6, fullCourts: true,
+    maxRun: 2, oneWomen: true, sameType: true }
+  const data = app.generate(players, settings, [], 677)
+  checkSchedule(app, data, 4)
+  assert.equal(data.matches.filter(m => m.r === 0).length, 3)
+  for (let c = 0; c < 3; c++) assert.equal(data.matches.filter(m => m.c === c).length, 5)
+  const types = data.matches.map(m => app.gameType(m, players))
+  assert.equal(types.filter(t => t === '女双').length, 1)
+  assert.equal(types.filter(t => t === '混双').length, 6)
+  assert.ok(!types.includes('自由双打'))
+  assert.ok(app.plan(15, { ...settings, target: 5 }).error)
+})
+
+const periods = [
+  { start: '19:00', end: '20:00', courts: 3 },
+  { start: '20:00', end: '22:00', courts: 2 },
+]
+
+test('分时场地遵守预约边界和连打上限，拒绝时段重叠', () => {
+  const { app } = boot()
+  const players = app.defaultRoster()
+  const settings = app.setPeriods({ ...app.initial, maxRun: 2 }, periods)
+  const data = app.generate(players, settings, [], 677)
+  checkSchedule(app, data, 6)
+  for (const m of data.matches) {
+    const start = m.r * (settings.play + settings.gap)
+    const courtCount = start < 60 ? 3 : 2
+    assert.ok(m.c < courtCount)
+    assert.ok(start + settings.play <= (start < 60 ? 60 : 180))
+  }
+  assert.ok(data.matches.some(m => m.c === 2))
+  const overlap = [periods[0], { ...periods[1], start: '19:59' }]
+  assert.ok(app.plan(16, app.setPeriods({ ...settings }, overlap)).error)
+})
+
+for (const [mode, n, size, participants] of [
+  ['all', 12, 3, 12], ['partial', 16, 3, 12], ['rotate', 16, 4, 16],
+]) {
+  test('3v3 ' + mode + ' 每人至多参加一次，整场轮转人人等场', () => {
+    const { app } = boot()
+    const players = app.defaultRoster().slice(0,n)
+    const settings = app.setPeriods({ ...app.initial, maxRun: 2, trio: mode }, periods)
+    if (mode === 'all') assert.ok(app.plan(16, settings).error)
+    const data = app.generate(players, settings, [], 677)
+    const games = app.plan(n, settings).games
+    checkSchedule(app, data, games)
+    const triples = data.matches.filter(m => m.a.length > 2)
+    assert.ok(triples.every(m => m.a.length === size && m.b.length === size))
+    const ids = triples.flatMap(app.ids)
+    assert.equal(ids.length, participants)
+    assert.equal(new Set(ids).size, participants)
+    for (const m of data.matches) m.score = [21,19]
+    const report = app.eventRecap(data)
+    assert.ok(report.complete)
+    assert.equal(report.close, data.matches.length)
+    assert.equal(report.rows.reduce((sum,p) => sum + p.delta, 0), 0)
+    assert.ok(report.rows.every(p => p.played === games && p.games.at(-1).after === p.live))
+  })
+}
+
+test('快捷填分、平局拒绝、改分与撤销都可重载，Elo 和排名随结果重算', () => {
+  const storage = new Map()
+  const { app, el } = boot(storage)
+  const before = structuredClone(app.state)
+  const match = before.matches[0], id = app.mid(match)
+  const player = match.a[0], initial = before.players.find(p => p.id === player).rating
+  const { score, setScore, scoreSave } = app.handlers
+  score(id)
+  setScore('0-15')
+  setScore('1-15')
+  scoreSave(id)
+  assert.match(el('error').textContent, /比分不能相同/)
+  assert.deepEqual(structuredClone(app.state), before)
+  setScore('0-21')
+  scoreSave(id)
+  assert.deepEqual([...app.state.matches[0].score], [21,15])
+  assert.ok(app.elo(app.state).pts.get(player) > initial)
+  const time = app.state.matches[0].finishedAt
+  assert.ok(Number.isSafeInteger(time))
+  score(id)
+  setScore('0-10')
+  setScore('1-15')
+  scoreSave(id)
+  const saved = boot(storage).app.state
+  assert.equal(saved.matches[0].finishedAt, time)
+  assert.ok(app.elo(saved).pts.get(player) < initial)
+  const row = app.ranking(saved, 'win').find(p => p.id === player)
+  assert.deepEqual([row.played, row.loss, row.diff], [1,1,-5])
+  assert.deepEqual(structuredClone(saved.matches.slice(1)), before.matches.slice(1))
+  app.changeScore(id, true)
+  assert.deepEqual(structuredClone(boot(storage).app.state), before)
+})
+
+test('智能重排保留锁定与完赛场次，比赛胜负不影响开赛排阵', () => {
+  const { app } = boot()
+  function redraw(score) {
+    const { players, settings, matches } = structuredClone(app.state)
+    matches[0].score = score
+    matches[1].lock = true
+    const fixed = matches.filter(app.required)
+    const data = app.generate(players, settings, fixed, 421, matches)
+    assert.deepEqual(structuredClone(data.matches.filter(app.required)), fixed)
+    assert.equal(app.repair(data, matches[0]), null)
+    return data
+  }
+  const a = redraw([21,10]), b = redraw([10,21])
+  const lineups = data => data.matches.map(m => [m.r,m.c,m.a,m.b])
+  assert.notEqual(app.elo(a).pts.get(a.matches[0].a[0]), app.elo(b).pts.get(a.matches[0].a[0]))
+  assert.deepEqual(lineups(a), lineups(b))
+})
+
+test('实时进度以同轮最后一片场为准，区分按时、提前和超时', () => {
+  const { app } = boot()
+  const settings = { ...app.initial, date: '2032-01-22', start: '19:00',
+    duration: 58, courts: 3, play: 10, gap: 2, target: 5 }
+  const data = app.generate(app.defaultRoster().slice(0,12), settings, [], 677)
+  const at = minutes => new Date(2032,0,22,19,0).getTime() + minutes * 60000
+  const progress = t => app.liveProgress(data, at(t))
+  const score = (m,t) => Object.assign(m, { score: [21,15], finishedAt: at(t) })
+  assert.equal(progress(-1).status,'upcoming')
+  assert.equal(progress(58).status,'expired')
+  const first = data.matches.filter(m => m.r === 0)
+  score(first[0],7)
+  score(first[1],9)
+  assert.equal(progress(9).remaining,5)
+  score(first[2],10)
+  assert.equal(progress(10).status,'steady')
+  assert.equal(progress(10).remaining,4)
+  assert.equal(progress(10).eta,at(58))
+  for (const [duration, expected] of [[6,'ahead'],[16,'behind'],[10,'steady']]) {
+    const end = r => duration + r * (duration + settings.gap)
+    for (const m of data.matches.filter(m => m.r < 3)) score(m, end(m.r))
+    const report = progress(end(2))
+    assert.equal(report.status,expected)
+    assert.equal(report.lateMinutes > 0,expected === 'behind')
+  }
+  for (const m of data.matches) score(m,10 + 12 * m.r)
+  assert.equal(progress(1440).status,'finished')
+})

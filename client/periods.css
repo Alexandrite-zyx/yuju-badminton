@@ -1,0 +1,74 @@
+.booking{border-block:1px solid var(--line);padding:14px 0}
+.bookingHead,.slotActions,.restOption,.bookingSummary,.bookingSummary span{display:flex;align-items:center;gap:10px}
+.bookingHead,.slotActions,.restOption{justify-content:space-between}
+.bookingHead{margin-bottom:12px}
+.bookingTabs{display:flex;border-radius:10px;background:#edf3f0;padding:3px}
+.bookingTabs button{background:none;color:var(--muted);font-size:14px;padding:7px 13px;border-radius:8px}
+.bookingTabs button[aria-pressed=true]{background:#fff;color:var(--green);font-weight:650;box-shadow:0 1px 4px #194d3921}
+.slotRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.64fr) 34px;align-items:center;gap:10px}
+#slotRows{display:grid;gap:8px}
+.slotHead{margin-bottom:6px;font-size:14px;color:#4c5c54}
+.slotRow input{font-variant-numeric:tabular-nums;padding-inline:9px}
+.slotRow .ib{width:34px;height:34px}
+.slotActions{flex-wrap:wrap;gap:4px 12px;margin:6px 0}
+.slotActions .plain{padding:4px 0;font-size:14px;color:var(--green)}
+.slotActions .plain:last-child{font-size:13px}
+.timeTip,.restOption small{display:block;margin:0;color:var(--muted);font-size:13px;line-height:1.6;font-weight:400}
+.restOption b{display:block;color:#20352d;font-weight:650;margin-bottom:3px}
+.restOption input{margin:0;width:86px;flex:none;text-align:center}
+.mode.combine{line-height:1.55}
+.bookingSummary{gap:7px 12px;flex-wrap:wrap;margin:0 0 14px}
+.bookingSummary span{font-variant-numeric:tabular-nums;gap:8px;color:#41625a;background:#e8efec;border-radius:7px;padding:5px 10px;font-size:13px}
+.bookingSummary b{color:var(--deep);font-weight:650}
+.dialogBody .bookingSummary{margin:10px 0}
+.round:has(small:not(:empty)){white-space:nowrap}
+#screen:has(.bookingSummary) .round{min-width:108px}
+@media(max-width:580px){
+ .bookingTabs button{font-size:13px;padding:7px 10px}
+ .slotRow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.55fr) 26px;gap:6px}
+ .slotRow input{padding-inline:4px;font-size:14px}
+ .slotRow .ib{width:26px}
+ .slotRow input[type=time]::-webkit-calendar-picker-indicator{margin:0;width:13px}
+ .slotHead{font-size:13px}
+ .slotActions .plain{font-size:13px}
+ .slotActions .plain:last-child{font-size:12px}
+ .restOption input{width:68px}
+ .mode.combine b{margin:0}
+ #fields .grid3 label:last-child{grid-column:span 2}
+ .bookingSummary{gap:6px}
+ .bookingSummary span{padding:5px 7px;font-size:12px}
+}
+.courtBrief,.courtBreak summary,.courtStats>div,.courtTotals{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}
+.courtBrief{justify-content:space-between;margin:-1px 2px 13px;line-height:1.65;font-size:14px;color:#3e5e52}
+.courtBreak{font-size:14px;color:#35594d;font-variant-numeric:tabular-nums}
+.courtBreak summary{gap:6px;cursor:pointer;list-style:none;color:var(--green);font-weight:600;min-height:28px}
+.courtBreak summary::-webkit-details-marker{display:none}
+.courtBreak summary strong{font-weight:500;color:#527266;margin-left:4px}
+.courtBreak summary:after{content:"⌄";font-size:17px;margin-top:-4px}
+.courtBreak[open] summary:after{transform:rotate(180deg);margin-top:4px}
+.courtBreak[open]{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 15px;width:100%}
+.courtStats>div{justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}
+.courtStats{margin-top:6px}
+.courtStats b,.courtTotals b{font-weight:600}
+.courtTotals{gap:6px}
+.courtTotals span{background:#edf7f1;border-radius:7px;padding:5px 9px;font-size:13px}
+.courtBreak p{margin:7px 0 0;color:var(--muted);font-size:13px;line-height:1.7}
+.dialogBody .courtBreak{margin:10px 0}
+.round small{white-space:nowrap}
+.rounds .round{min-width:max-content;padding-inline:9px}
+@media(min-width:930px) and (max-width:980px){
+ .cards:has(>.courtCard:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+ .courtCard{padding-inline:12px}
+ .team:last-child{min-width:0}
+ .teams{gap:4px}
+ .teams .avatar{width:30px;height:30px;font-size:14px}
+ .teams .person{gap:5px}
+ .teams .person small{font-size:12px}
+ .teams:has(.scoreline) .avatar{display:none}
+}
+@media(max-width:650px){
+ .courtBrief,.courtBreak{font-size:13px}
+ .courtBrief{gap:1px 10px;margin-bottom:9px}
+ .courtBreak[open]{padding:9px}
+ .courtTotals span{font-size:12px}
+}

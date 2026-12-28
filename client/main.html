@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#075b48">
+<title>羽局 · Elo 羽毛球轮转赛</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='10' fill='%23058061'/%3E%3Cpath fill='white' d='M11 17l10-12 3 5 6 3-11 11zM9 19l8 7a6 6 0 1 1-8-7'/%3E%3C/svg%3E">
+<style>$STYLES</style>
+</head>
+<body>
+<header>
+ <div class="wrap topbar">
+   <button class="brand" data-action="tab" data-id="schedule" aria-label="羽局首页">
+   <svg viewBox="0 0 42 42" width="40" height="40" aria-hidden="true"><rect x="0" y="0" width="42" height="42" rx="12" fill="#057a59"/><g transform="rotate(42 21 21)">
+   <path fill="#fff" d="M8.5 12Q7 6 12 6h2.5L18 23h-4zm8-6h9L22 23h-2zm11 0H30q5 0 3.5 6L28 23h-4zM14.5 27.5h13a6.5 6.5 0 0 1-13 0"/>
+   <path stroke="#c2fb64" stroke-width="2.3" stroke-linecap="round" d="M14.5 25h13"/></g></svg>
+   <span>羽局</span></button>
+   <nav id="nav"></nav>
+   <div class="utilities" id="tools"></div>
+ </div>
+</header>
+<main class="wrap">
+<section class="banner">
+ <div class="art" aria-hidden="true">
+ <svg viewBox="0 0 760 200" preserveAspectRatio="none" width="100%" height="100%">
+ <defs>
+  <linearGradient id="fast" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#37b283" stop-opacity="0"/><stop offset="0.7" stop-color="#79e55e"/><stop offset="1" stop-color="#c7f732"/></linearGradient>
+  <linearGradient id="slow" x1="0" x2="1"><stop stop-color="#47b588" stop-opacity="0"/><stop offset="1" stop-color="#6dcd72" stop-opacity=".52"/></linearGradient>
+  <pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-16)"><circle r="1" cx="2" cy="2" fill="#dcff9f" opacity=".25"/></pattern>
+ </defs>
+ <path d="M13 225 Q430 173 830 -100L850 42 Q490 200 13 225" fill="url(#slow)" opacity=".6"/>
+ <path d="M0 224C385 170 494 127 830 -59L814 -122Q535 114 0 224" fill="url(#dots)"/>
+ <path d="M34 237C376 169 650 117 809 -69Q631 149 34 237" fill="url(#fast)" opacity=".9"/>
+ <path d="M238 226Q600 125 800 -52Q668 115 238 226" fill="url(#fast)"/>
+ <path d="M550 240 820 52 820 106Z" fill="url(#slow)" opacity=".4"/>
+ <path d="M200 250Q655 124 811 -11M304 230 Q645 127 810 1M405 211Q727 79 810 8M90 172Q470 95 570 -30" stroke="url(#fast)" fill="none" opacity=".65"/>
+ <path d="M0 215Q481 115 659 -34M0 199Q471 112 643 -34M0 193Q478 108 638 -34M0 230Q389 185 820 55" fill="none" stroke="url(#slow)" opacity=".8"/>
+ <path d="M483 114 834 -29 835 7Z" fill="#ccfa4f" opacity=".9"/>
+ <path d="M604 114 825 19M493 86 732 -10M298 68 455 -16" stroke="url(#fast)" stroke-width="2" opacity=".45"/>
+ <path d="M530 226Q710 134 816 45L820 220Z" fill="url(#dots)" opacity=".6"/>
+ </svg>
+ <div class="bird">$SHUTTLE</div>
+ </div>
+ <div id="summary"></div>
+</section>
+<section id="screen"></section>
+<footer id="footer"></footer>
+</main>
+<dialog id="modal" aria-labelledby="modalTitle"></dialog>
+<div id="notice" role="status" aria-live="polite"></div>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<script>
+'use strict'
+$CODE
+</script>
+</body>
+</html>
