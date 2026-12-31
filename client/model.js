@@ -3,7 +3,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const copy=o=>JSON.parse(JSON.stringify(o)), range=n=>Array.from({length:n},(_,i)=>i)
 const modes={similar:'近分对抗',balanced:'两队均衡',mixed:'混双优先'}
 const orders={win:'胜场',diff:'净胜分',rate:'胜率',points:'总得分'}
-const initial={title:'周末羽毛球轮转赛',start:'19:00',duration:120,play:13,gap:2,courts:3,target:0,mode:'similar'}
+const initial={title:'周末羽毛球轮转赛',start:'19:00',duration:120,play:13,gap:2,courts:3,target:0,mode:'similar',ratingMode:'joint',ratingWeight:50}
 const mid=m=>m.r+'-'+m.c, ids=m=>m.a.concat(m.b)
 const num=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b
 const asTime=t=>[Math.floor(t/60)%24,t%60].map(x=>String(x).padStart(2,'0')).join(':')
@@ -317,6 +317,8 @@ function longestRun(matches,pl){
 }
 function validate(state){
   const {players,settings:s,matches}=state
+  if((s?.ratingMode!==undefined&&!['joint','classic'].includes(s.ratingMode))||
+     (s?.ratingWeight!==undefined&&!num(s.ratingWeight,0,100)))throw Error('评分模式或更新比例无效，请选择 0 到 100 的整数百分比。')
   if(!Array.isArray(players)||!Array.isArray(matches)||typeof s?.title!=='string'||!s.title.trim()||s.title.length>32||!Object.hasOwn(modes,s.mode)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(s.start))throw Error('活动信息不完整。')
   const party=new Set(), counts=new Map(), used=new Set(),places=new Set()
   if(state.book&&!Array.isArray(state.book))throw Error('历史球员数据不完整。')

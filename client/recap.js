@@ -2,7 +2,11 @@ icons.pulse='<path d="M3 4v16h18M6 13l4-4 4 3 6-7m-5 0h5v5"/>'
 const rcEvent=key=>key==='now'?state:state.history[Number(key)]
 const rcNum=(v,digits=1)=>v==null?'—':v.toFixed(digits)
 const rcPct=v=>v==null?'—':rcNum(100*v)+'%'
-const rcDelta=v=>v==null?'—':Math.abs(v)<.005?'0.00':(v>0?'+':'')+rcNum(v,2)
+const rcDelta=(v,digits=2)=>{
+ if(v==null)return '—'
+ const rounded=Number(v.toFixed(digits))
+ return (rounded>0?'+':'')+rcNum(rounded,digits)
+}
 const rcRatio=(w,n)=>n?w+' / '+n:'—'
 const rcLevel=x=>x==null?'—':rcNum(x)+'%'
 const rcTone=x=>x==null||Math.abs(x)<.005?'neutral':hue(x)
@@ -15,14 +19,15 @@ const rcFields={
  clutch:['closeGames','upsets','streak','avgDiff','pointRate','points','against'],
  plan:['difficulty','expected','expectedRate','oppAvg','mateAvg','mates','opponents','maxRun','minRest']
 }
-const rcHead={rank:'名次',record:'胜 / 负',rate:'胜率',difficulty:'赛程难度',expected:'预期胜场',surplus:'超出预期',diff:'净胜分',delta:'Elo 变化',oppAvg:'对手均分',mateAvg:'搭档均分',expectedRate:'预计胜率',mates:'搭档人数',opponents:'对手人数',maxRun:'最长连打',minRest:'最短休息',closeGames:'胶着胜 / 场',upsets:'逆势胜 / 场',streak:'最长连胜',avgDiff:'场均净胜',pointRate:'得分占比',points:'得分',against:'失分'}
+const rcHead={rank:'名次',record:'胜 / 负',rate:'胜率',difficulty:'赛程难度',expected:'预期胜场',surplus:'超出预期',diff:'净胜分',delta:'Elo 变化',night:'表现分',live:'长期分',oppAvg:'对手均分',mateAvg:'搭档均分',expectedRate:'预计胜率',mates:'搭档人数',opponents:'对手人数',maxRun:'最长连打',minRest:'最短休息',closeGames:'胶着胜 / 场',upsets:'逆势胜 / 场',streak:'最长连胜',avgDiff:'场均净胜',pointRate:'得分占比',points:'得分',against:'失分'}
 const rcDefault=section=>section==='result'?'rank':section==='clutch'?'closeGames':'difficulty'
 const rcMenus=new Map()
 function rcRules(report){
  return `<details class="rcRules"><summary>${icon('info',16)}如何理解赛程难度和超出预期</summary>
  <p><b>赛程难度</b>　把每位球员换成同一位基准球员（全员开赛 Elo 平均 ${rcNum(report.baseline)} 分），保留当场搭档和对手。用对方的预计胜率取平均。50% 表示势均力敌，越高越难。搭档强可以抵消一部分对手的优势。</p>
  <p><b>预期胜场</b>　换回球员本人的开赛 Elo。将每一场本队的预计胜率加起来。例如两场胜率分别为 60% 和 50%，预期就是 1.10 胜。赢了 2 场即超出预期 0.90 场。</p>
- <p>两队均分为各自全队开赛 Elo 的平均值。3v3 轮换按每队 4 人计，每场搭档均分按本人以外的队员计算。本队胜率 = 1 ÷ (1 + 10<sup>（对方均分 − 本队均分）÷ 400</sup>)。难度和预期都使用开赛分。Elo 变化按记分规则逐场重算，结果可能与超出预期的排序不同。</p>
+ <p>两队均分为各自全队开赛 Elo 的平均值。3v3 轮换按每队 4 人计，每场搭档均分按本人以外的队员计算。本队胜率 = 1 ÷ (1 + 10<sup>（对方均分 − 本队均分）÷ 400</sup>)。难度和预期都使用开赛分。</p>
+ <p><b>${report.rule}</b>　${report.joint?'综合已记分比赛的搭档、对手和胜负，估算每个人的表现分。表现分与开赛分的差额按更新比例折算，统一取整后计入长期分。':'按赛程顺序逐场更新 Elo。'}分差不影响评分。分数变化和超出预期的排序可能不同。</p>
  <p><b>胶着场</b>　终场分差不超过 2 分。<b>逆势胜</b>　开赛胜率不高于 45% 仍然获胜。分母分别为符合条件的场次。得分占比按本队得分除以双方总分计算。</p>
  <p>成绩只统计已记分的场次，未记分的比赛会中断连胜和连打统计。「完整赛程」按所有已排场次估算。最短休息按计划开赛时间与上场预计结束时间计算。比赛成绩由队员共同取得，场次较少时请结合逐场数据判断。</p></details>`
 }
@@ -71,13 +76,13 @@ function rcCell(p,k){
   case 'maxRun':return p.maxRun+' 场'
   case 'minRest':return rcNumber(p.minRest,'分钟')
   case 'avgDiff':return (p.avgDiff>0?'+':'')+rcNum(p.avgDiff)
-  case 'oppAvg':case 'mateAvg':return rcNum(p[k])
+  case 'oppAvg':case 'mateAvg':case 'night':return rcNum(p[k])
   default:return p[k]
  }
 }
 function rcGrid(r,key){
  const {section,sort,asc}=rcMenus.get(key)
- const forecast=section==='plan',cols=rcFields[section]
+ const forecast=section==='plan',cols=section==='result'&&r.joint?[...rcFields.result,'night','live']:rcFields[section]
  const value=p=>forecast?p.plan:p
  const sortValue=p=>!forecast&&!p.played?null:value(p)[{closeGames:'closeWins',record:'win'}[sort]||sort]
  const rows=r.rows.slice().sort((a,b)=>{
@@ -86,7 +91,7 @@ function rcGrid(r,key){
   return (asc?1:-1)*(x-y)
  })
  const tips={
-  result:'超出预期 = 实际胜场 − 预期胜场。正数表示赢得比开赛 Elo 预测的更多。',
+  result:r.rule+'。超出预期 = 实际胜场 − 预期胜场。'+(r.joint?'Elo 变化为长期分减去开赛分。':'正数表示赢得比开赛 Elo 预测的更多。'),
   load:'难度越高，代表同一位基准球员遇到的挑战越大。休息时间按场次计划估算。',
   clutch:'胶着场的分差不超过 2 分。逆势场的开赛胜率不超过 45%。分子是胜场数，分母是这类比赛的场数。',
   plan:'包含所有已排场次。赛程难度以全员平均 Elo 作比较基准，预计胜率使用本人开赛分。'

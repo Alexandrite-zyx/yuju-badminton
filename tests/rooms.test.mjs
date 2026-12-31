@@ -3,7 +3,7 @@
 // The test origin is inert: all requests go straight to a function, not fetch().
 import { DatabaseSync } from 'node:sqlite'
 import { readFileSync, readdirSync } from 'node:fs'
-import { runInNewContext } from 'node:vm'
+import { compileFunction, runInNewContext } from 'node:vm'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { roomApi } from '../app/room-api.mjs'
@@ -56,7 +56,8 @@ function memoryDB(t) {
   }
 }
 
-const engine = read('../app/client.html').split('<script>')[1].split("const key='yuju:team:draft:1'")[0]
+const bundle = read('../app/client.html').split('<script>')[1].split('</script>')[0]
+const engine = bundle.split("const key='yuju:team:draft:1'")[0]
 const example = JSON.parse(runInNewContext(engine +
   '\n;JSON.stringify(validate({players:defaultRoster(),settings:initial,matches:openingDraw,overrides:{}}))', {}))
 const owner = 'test-organizer-a', other = 'test-organizer-b'
@@ -105,12 +106,117 @@ test('Trial is anonymous, accepts no shared data and works in the existing sched
   const {ok,watch,deny}=client(t)
   const result=await ok({action:'trial',data:{players:[{name:'BAD'}]}})
   assert.equal(result.trial,true)
+  assert.equal(result.data.settings.ratingMode,'joint')
+  assert.equal(result.data.settings.ratingWeight,50)
   assert(!JSON.stringify(result).includes('BAD'))
   runInNewContext(engine+';validate(current)',{current:result.data})
   const n=await ok(post({token:result.token},'0-0',[21,15]))
   assert.equal(n.rev,2)
   assert.deepEqual(points(await watch(result.token),'0-0'),[21,15])
   await deny({action:'lock',token:result.token,locked:true})
+})
+
+test('A shared event keeps its rating rule through scoring and corrections, including legacy events',async t=>{
+  const {ok,watch,manage}=client(t)
+  const measure = data => JSON.parse(runInNewContext(engine +
+    '\n;JSON.stringify({rule:ratingLabel(eventData.settings),rows:elo(validate(eventData)).rows})',{eventData:data}))
+  const original = demo('匿名积分赛')
+  delete original.settings.ratingMode
+  delete original.settings.ratingWeight
+  for(const [options,label] of [
+    [{},'经典 Elo'],
+    [{ratingMode:'classic',ratingWeight:31},'经典 Elo'],
+    [{ratingMode:'joint'},'双打联合评分 · 50%'],
+    ...[0,37,100].map(ratingWeight=>[{ratingMode:'joint',ratingWeight},'双打联合评分 · '+ratingWeight+'%'])
+  ]){
+    const data=structuredClone(original)
+    Object.assign(data.settings,options)
+    const {id,token}=await ok({action:'create',data},owner)
+    const key=slot(data.matches[0])
+    const result=await ok({...post({token},key,[21,14]),settings:{ratingMode:'joint',ratingWeight:77}})
+    data.matches[0].score=[21,14]
+    const expected=measure(data)
+    assert.equal(expected.rule,label)
+    assert.equal(expected.rows.some(p=>p.delta!==0),options.ratingWeight!==0)
+    for(const view of [result,await watch(token),await manage(id)]){
+      assert.deepEqual(view.data.settings,data.settings)
+      assert.deepEqual(measure(view.data),expected)
+    }
+    await ok(post({id},key,[14,21],1),owner)
+    data.matches[0].score=[14,21]
+    assert.deepEqual(measure((await watch(token)).data),measure(data))
+    await ok(post({id},key,null,2),owner)
+    const cleared=await watch(token)
+    assert.deepEqual(cleared.data.settings,data.settings)
+    assert(measure(cleared.data).rows.every(p=>p.delta===0))
+  }
+})
+
+test('The room API rejects unknown modes and invalid percentages without publishing',async t=>{
+  const {ok,deny}=client(t)
+  for(const invalid of [
+    ...['',null,1,{},'unknown'].map(ratingMode=>({ratingMode})),
+    ...[-1,101,50.5,null,'50',false,{}].map(ratingWeight=>({ratingMode:'joint',ratingWeight}))
+  ]){
+    const data=demo('匿名校验')
+    Object.assign(data.settings,invalid)
+    await deny({action:'create',data},owner)
+  }
+  assert.deepEqual((await ok({action:'list'},owner)).rooms,[])
+})
+
+test('The host publishes, views and copies a fixed joint rating without publishing local history',async t=>{
+  const {request,watch,ok}=client(t)
+  const data=demo('匿名共享')
+  Object.assign(data.settings,{ratingMode:'joint',ratingWeight:37})
+  data.priorResults=[{name:data.players[0].name,totals:[5,3,17]}]
+  let saved=JSON.stringify(data), published
+  const nodes=new Map()
+  const el=id=>{
+    if(!nodes.has(id))nodes.set(id,{
+      style:{},classList:{contains:()=>false,toggle(){}},querySelector:el,
+      showModal(){this.open=true},close(){this.open=false},scrollIntoView(){}
+    })
+    return nodes.get(id)
+  }
+  const storage={getItem:k=>k==='yuju:team:draft:1'?saved:null,setItem(k,v){if(k==='yuju:team:draft:1')saved=v}}
+  const fetchRoom=async(url,options)=>{
+    assert.equal(url,'/api/room')
+    const body=JSON.parse(options.body)
+    if(body.action==='create')assert(!body.data.priorResults)
+    const reply=await request(body,owner)
+    if(body.action==='create')published=reply.result
+    return Response.json(reply.result,{status:reply.status})
+  }
+  // Exercise the production handlers with a local API, no real DOM or polling timers.
+  const start=compileFunction(bundle+'\n;'+read('../app/shared.js')+
+    '\n;return {handlers,get rows(){return sheet.rows},get confirmCopy(){return afterConfirm}}',
+    ['document','window','location','history','localStorage','fetch','setInterval'])
+  const app=start({getElementById:el,body:el('body'),querySelector:el,addEventListener(){}},
+    {scrollTo(){},addEventListener(){},setInterval(){}},{origin:'https://example.org',replace(){}},
+    {replaceState(){}},storage,fetchRoom,()=>{})
+  const h=app.handlers
+  await h.startShared()
+  assert.match(el('modal').innerHTML,/双打联合评分 · 37%/)
+  await h.createShared()
+  assert.equal(el('body').className,'sharedRoom teamOwner')
+  assert.equal(h.ratingSetup,h.teamInfo)
+  assert.equal(h.saveRatingSetup,h.teamInfo)
+  const {token}=published
+  const m=data.matches[0]
+  await ok(post({token},slot(m),[21,10]))
+  await h.syncNow()
+  h.pickMe(m.a[0])
+  assert.match(el('screen').innerHTML,/双打联合评分 · 37%/)
+  assert.doesNotMatch(el('screen').innerHTML,/NaN|undefined/)
+  h.useTeam()
+  await app.confirmCopy()
+  const copy=JSON.parse(saved)
+  assert.deepEqual(copy.settings,data.settings)
+  assert.deepEqual(copy.priorResults,data.priorResults)
+  assert(!Object.hasOwn((await watch(token)).data,'priorResults'))
+  assert.deepEqual(copy.history[0].settings,data.settings)
+  assert.deepEqual(JSON.parse(runInNewContext(engine+';JSON.stringify(elo(validate(eventData)).rows)',{eventData:copy})),app.rows)
 })
 
 test('Only signed-in hosts create and list their own events; guest access stays room-specific',async t => {

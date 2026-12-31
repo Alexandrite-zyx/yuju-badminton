@@ -10,7 +10,7 @@ const keyPattern=/^[a-zA-Z0-9_-]{1,40}$/
 const take=(obj,keys)=>Object.fromEntries(keys.split(' ').filter(k=>Object.hasOwn(obj,k)).map(k=>[k,obj[k]]))
 function cleanEvent(e){
   const check=ok=>{if(!ok)throw Error('invalid')}
-  const s=take(e.settings,'title date start mode duration play gap courts target flex maxRun fill trio oneWomen sameType fullCourts')
+  const s=take(e.settings,'title date start mode duration play gap courts target flex maxRun fill trio oneWomen sameType fullCourts ratingMode ratingWeight')
   const time=x=>typeof x==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(x)
   check(text(s.title,32)&&time(s.start)&&['similar','mixed','balanced'].includes(s.mode))
   check(!s.date||typeof s.date==='string'&&/^\d{4}-\d\d-\d\d$/.test(s.date)&&new Date(s.date).toISOString().slice(0,10)===s.date)
@@ -19,6 +19,9 @@ function cleanEvent(e){
   if(s.flex!==undefined)check(range(s.flex,0,30))
   if(s.fill!==undefined)check(['compact','play','rest'].includes(s.fill))
   if(s.trio!==undefined)check(['off','all','partial','rotate'].includes(s.trio))
+  // Preserve absent fields for rooms created before joint ratings were available.
+  if('ratingMode' in s)check(['joint','classic'].includes(s.ratingMode))
+  if('ratingWeight' in s)check(range(s.ratingWeight,0,100))
   for(const k of ['oneWomen','sameType','fullCourts'])if(k in s)check(typeof s[k]==='boolean')
   if(e.settings.periods!==undefined){
     check(Array.isArray(e.settings.periods)&&range(e.settings.periods.length,1,60))
@@ -68,7 +71,7 @@ function sample(){
     const other=x.splice(1+r,1)
     matches.push({r,c,a:[x.shift(),...other],b:x})
   }
-  return cleanEvent({players,matches,settings:{title:'跨设备测试 · 匿名赛程',start:'19:00',duration:45,play:13,gap:2,courts:4,target:3,mode:'similar'}})
+  return cleanEvent({players,matches,settings:{title:'跨设备测试 · 匿名赛程',start:'19:00',duration:45,play:13,gap:2,courts:4,target:3,mode:'similar',ratingMode:'joint',ratingWeight:50}})
 }
 const view=(r,host)=>({id:r.id,rev:r.rev,locked:!!r.locked,updated:r.updated,data:JSON.parse(r.event),...(r.owner===demoOwner?{trial:true}:{}),...(host?{token:r.token}:{})})
 const unavailable=()=>fail('活动不存在或邀请链接已更换，请向发起人索取新链接。',404)
@@ -113,7 +116,7 @@ export async function roomApi(request,db,userId){
     if(action==='create'){
       if(!userId)return login()
       let data
-      try{data=cleanEvent(body.data)}catch{return fail('活动资料无效，请检查球员、场次和比分。')}
+      try{data=cleanEvent(body.data)}catch{return fail('活动资料无效，请检查球员、场次、比分和评分设置。')}
       const row={id:randomKey(16),token:randomKey(24),title:data.settings.title,event:JSON.stringify(data),rev:1,locked:0,updated:Date.now()}
       const result=await db.prepare('INSERT INTO rooms (id, owner, token, title, event, rev, locked, updated) SELECT ?,?,?,?,?,1,0,? WHERE (SELECT COUNT(*) FROM rooms WHERE owner=?)<100')
         .bind(row.id,userId,row.token,row.title,row.event,row.updated,userId).run()

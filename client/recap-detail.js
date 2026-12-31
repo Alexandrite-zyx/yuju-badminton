@@ -15,6 +15,9 @@ function rcIndividual(key,id){
  ${field(played?'胜率':'预计胜率',rcPct(played?p.rate:ref.expectedRate))}
  ${field(played?'Elo 变化':'开赛 Elo',played?signed(p.delta):p.rating)}
  </div><p>${performance}${why}</p></div>
+ ${r.joint&&played?`<h3>${r.rule}</h3>
+ <div class="rcMini">${field('开赛分',p.rating)}${field('表现分',rcNum(p.night))}${field('长期分',p.live)}</div>
+ <p class="rcNote">表现分与开赛分的差额按 ${r.weight}% 计入长期分。每次修改比分，都会重新估算整场活动的表现。</p>`:''}
  <h3>搭档、对手与休息</h3>
  <div class="rcMini">
  ${field('搭档均分',rcNum(ref.mateAvg))}${field('对手均分',rcNum(ref.oppAvg))}${field('本人预计胜率',rcPct(ref.expectedRate))}
@@ -28,25 +31,31 @@ function rcIndividual(key,id){
  const fixtures=p.games.map(g=>{
    const flag=g.scored?(g.won?'胜':'负'):'待赛'
    const when=roundTime(g.r,data.settings,r.schedule)+(r.schedule?'–'+roundEnd(g.r,data.settings,r.schedule):'')
+   const change=!g.scored?'':r.joint?'分摊 '+rcDelta(g.move,1):
+    'Elo '+g.after+' ('+signed(g.move)+')'
    return `<div class="rcGame">
     <div><span>第 ${g.r+1} 轮 · ${when} · ${g.c+1} 号场 · ${g.type}</span>
     <strong class="${!g.scored?'':g.won?'up':'down'}">${g.scored?g.points+' : '+g.against+'　':''}${flag}</strong></div>
     <div><b>搭档　${g.partners.map(personName).join("、")}</b><b>对手　${g.others.map(personName).join(' / ')}</b></div>
-    <div><span>本队开赛胜率 ${rcPct(g.chance)}　难度 ${rcLevel(g.burden)}</span><span>${g.scored?'Elo '+g.after+' ('+signed(g.move)+')':''}</span></div>
+    <div><span>本队开赛胜率 ${rcPct(g.chance)}　难度 ${rcLevel(g.burden)}</span><span>${change}</span></div>
     ${g.close||g.won&&g.underdog?`<div class="rcBadges">${g.close?'<small>胶着场</small>':''}${g.won&&g.underdog?'<small>逆势胜</small>':''}</div>`:''}</div>`
  }).join('')
  const form=`<div class="rcForm">${p.games.map(g=>`<span title="第 ${g.r+1} 轮" class="${!g.scored?'':g.won?'rcWon':'rcLost'}">${!g.scored?'·':g.won?'胜':'负'}</span>`).join('')}</div>`
- dialog('个人复盘',`<div class="rcDetail">${summary}${extra}<h3>逐场表现</h3>${form}${fixtures}${rcRules(r)}</div>`,
+ const note=r.joint&&played?'<p class="rcNote">分摊表示每场比赛对本次长期分变化的贡献。各场显示 1 位小数，实际按总变化统一取整。</p>':''
+ dialog('个人复盘',`<div class="rcDetail">${summary}${extra}<h3>逐场表现</h3>${note}${form}${fixtures}${rcRules(r)}</div>`,
  btn('rcReturn','返回复盘','undo','btn',key),true)
  $('rcChoose').onchange=e=>rcIndividual(key,e.target.value)
 }
 function rcCsvRows(r){
  const header=['胜场排名','球员','已记分场数','胜场','负场','胜率','得分','失分','净胜分','场均净胜','得分占比','赛程难度','搭档平均 Elo','对手平均 Elo','本人预计胜率','预期胜场','实际减预期','胶着场数','胶着胜场','低胜率场数（≤45%）','逆势胜场','最长连胜','最长连打','最短计划休息（分钟）','不同搭档人数','不同对手人数','开赛 Elo','当前 Elo','Elo 变化','男双胜/场','混双胜/场','女双胜/场','自由双打胜/场','3v3胜/场','3v3轮换胜/场']
  const round=v=>v==null?'':Number(v.toFixed(3))
- return [header,...r.rows.map(p=>{
-   if(!p.played)return header.map((_,i)=>({1:p.name,2:0,26:p.rating,27:p.live}[i]??''))
+ const rule=[r.joint?'双打联合评分':r.rule,r.joint?r.weight+'%':'']
+ return [[...header,'评分算法','更新比例','表现分'],...r.rows.map(p=>{
+   if(!p.played)return [...header.map((_,i)=>({1:p.name,2:0,26:p.rating,27:p.live}[i]??'')),...rule,'']
    const split=k=>p.splits.find(x=>x.label===k)
-   return [p.rank,p.name,p.played,p.win,p.loss,rcPct(p.rate),p.points,p.against,p.diff,round(p.avgDiff),rcPct(p.pointRate),rcLevel(p.difficulty),round(p.mateAvg),round(p.oppAvg),rcPct(p.expectedRate),round(p.expected),round(p.surplus),p.closeGames,p.closeWins,p.underdogs,p.upsets,p.streak,p.maxRun,p.minRest??'',p.mates,p.opponents,p.rating,p.live,p.delta,...['男双','混双','女双','自由双打','3v3','3v3 轮换'].map(k=>split(k)?split(k).win+' 胜 / '+split(k).played+' 场':'')]
+   return [p.rank,p.name,p.played,p.win,p.loss,rcPct(p.rate),p.points,p.against,p.diff,round(p.avgDiff),rcPct(p.pointRate),rcLevel(p.difficulty),round(p.mateAvg),round(p.oppAvg),rcPct(p.expectedRate),round(p.expected),round(p.surplus),p.closeGames,p.closeWins,p.underdogs,p.upsets,p.streak,p.maxRun,p.minRest??'',p.mates,p.opponents,p.rating,p.live,p.delta,
+    ...['男双','混双','女双','自由双打','3v3','3v3 轮换'].map(k=>split(k)?split(k).win+' 胜 / '+split(k).played+' 场':''),
+    ...rule,r.joint?round(p.night):'']
  })]
 }
 function rcShare(key,picture){

@@ -40,6 +40,7 @@
 .myStats{grid-template-columns:repeat(4,minmax(0,1fr));padding:22px 0;text-align:center}
 .myStats>div+div{border-left:1px solid var(--line)}
 .myStats strong{font-size:23px;color:#14392f;font-variant-numeric:tabular-nums}
+.myRating{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 14px;margin:10px 0;color:#536c62;font-size:14px;font-variant-numeric:tabular-nums}
 .myTip{margin:18px 0 12px;color:#035b47;font-size:15px;gap:6px;font-weight:600}
 .myGames{overflow:hidden}
 .myRow{padding:16px 22px;font-size:15px}
@@ -54,7 +55,7 @@
 .scoreRead div{padding:14px 20px;overflow-wrap:anywhere}
 .scoreRead div+div{border-top:1px solid var(--line)}
 .scoreRead strong{color:var(--deep);font-size:24px}
-.sharedRoom :is([data-action=smart],[data-action=planTime],[data-action=edit],[data-action=lock],[data-action=tune],[data-action=liveInfo],[data-action=restore],.evidenceCol){display:none!important}
+.sharedRoom :is([data-action=smart],[data-action=planTime],[data-action=edit],[data-action=lock],[data-action=tune],[data-action=ratingSetup],[data-action=saveRatingSetup],[data-action=liveInfo],[data-action=restore],.evidenceCol){display:none!important}
 .sharedRoom :is(.scoreBtn,.btn):disabled,.btn:disabled{opacity:.62;cursor:wait}
 .sharedRoom .dialogBody .exportGrid:last-of-type+.caption{display:none}
 .sharedRoom .sectionTitle .actions{margin-left:auto}

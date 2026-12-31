@@ -31,7 +31,7 @@ function launch(){
    entries.push({...p,baseline:p.rating,selected:false})
  }
  const date=localDate()
- proposal={settings:{maxRun:2,sameType:true,...state.settings,title:'羽毛球轮转赛',date,target:0,flex:0,fill:'compact'},entries}
+ proposal={settings:{maxRun:2,sameType:true,...state.settings,title:'羽毛球轮转赛',date,target:0,flex:0,fill:'compact',ratingMode:initial.ratingMode,ratingWeight:initial.ratingWeight},entries}
  delete proposal.settings.hold
  eventSettings()
 }
@@ -47,6 +47,7 @@ function estimateEvent(){
 function eventSettings(){
  paceContext='new';paceUndo=null
  dialog('发起活动',`${steps(0)}<div id="fields">${settingsFields(proposal.settings)}</div>`,foot('choosePlayers','选择球员','users'),true)
+ bindRatingControls()
  $('fields').oninput=e=>{if(e?.target)paceUndo=null;estimateEvent()}
  estimateEvent()
 }
@@ -114,7 +115,7 @@ function eventDraw(){
  ${periodSummary(s)}
  ${courtBreakdown(s,pl,next.matches)}
  <div class="hint"><b>${next.players.length} 人 · ${pl.rounds} 轮 · 共 ${pl.total} 场 · 每人 ${pl.games} 场</b><br>${preferenceLabel(s)} · 两队平均相差 ${summary.diff} 分 · 重复搭档 ${summary.rep} 次<br>${drawDetails(next,pl)}<br>${paceSummary(s,pl)} · 预计 ${time(s,pl.minutes)} 结束${overrunNotice(s,pl)}</div>
- <p class="caption">确认后，「${esc(state.settings.title)}」和已录入的 ${finished()} 场比分将存入历史活动。新赛程按所选 Elo 固定，记分不会自动改阵。</p>
+ <p class="caption">本次采用<strong>${ratingLabel(s)}</strong>。确认后，「${esc(state.settings.title)}」和已录入的 ${finished()} 场比分将存入历史活动。新赛程按所选 Elo 固定，记分不会自动改阵。</p>
  <div class="planPreview">${range(pl.rounds).map(r=>`<div class="oneRound"><h4>第 ${r+1} 轮　${hasPace(s)||s.flex?slotLabel(r,s,pl)+' · '+pl.slots[r].play+' 分钟':roundTime(r,s,pl)}　${next.matches.some(m=>m.r===r)?'用场 '+next.matches.filter(m=>m.r===r).length+'/'+pl.slots[r].courts+' 片':'全员休息'}</h4>${next.matches.filter(m=>m.r===r).map(m=>`<div><small>${m.c+1} 号场${m.a.length>2?'<br>3v3':gameType(m,next.players)==='女双'?'<br>女双':''}</small><span>${esc(names(m.a,' / ',next.players))}</span><i>VS</i><span>${esc(names(m.b,' / ',next.players))}</span></div>`).join('')}</div>`).join('')}</div>`,
  btn('eventDraw','换一版','refresh','plain push')+btn('eventRoster','上一步','','btn')+btn('eventStart','确认发起','check','btn primary'),true)
 }

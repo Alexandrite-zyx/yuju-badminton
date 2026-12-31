@@ -416,3 +416,24 @@ dialog[open]{display:flex;flex-direction:column}
  .compare strong i{margin:0}
  .scoreSide strong{font-size:13px}
 }
+.ratingControls,.ratingBar{border:1px solid var(--line);border-radius:13px;background:#f8fbfa;padding:15px 16px}
+.ratingSelect,.ratingRange,.weightScale,.ratingBar{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ratingSelect select{width:auto;flex:0 1 60%;margin:0}
+.ratingControls p,.ratingBar small{display:block;margin:9px 0 0;color:var(--muted);font-size:13px;line-height:1.65}
+.ratingRange{margin:14px 0 0}
+.ratingRange output,.ratingBar strong,#weightExample b{color:var(--green);font-variant-numeric:tabular-nums}
+.ratingRange output{font-size:19px;font-weight:700}
+#f-ratingWeight{padding:0;margin:0;min-height:36px;accent-color:var(--green);background:transparent;border:0;cursor:pointer}
+.weightScale{color:var(--muted);font-size:12px}
+#weightExample{background:var(--mint);padding:8px 10px;color:#305a4b;border-radius:8px}
+.ratingBar{background:white;margin:12px 0}
+.ratingBar small{margin:2px 0 0}
+.ratingBar .btn{flex-shrink:0}
+.ratingForecast{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+@media(max-width:480px){
+ .ratingControls,.ratingBar{padding:12px}
+ .ratingBar .btn{padding-inline:9px}
+ .ratingBar strong{font-size:14px}
+ .ratingBar small{font-size:12px}
+ .ratingForecast{font-size:12px}
+}

@@ -11,7 +11,7 @@ assert.ok(bundle, 'Run npm run build:client before the offline tests')
 const start = compileFunction(bundle + `
 ;return {initial, defaultRoster, setPeriods, plan, generate, repair,
    gameType, ids, mid, required, elo, ranking, liveProgress, eventRecap,
-   handlers, changeScore, priorFor, parseRosterTable,
+   handlers, changeScore, priorFor, parseRosterTable, checkState, get proposal() { return proposal },
    capture(fn) { download = fn }, get state() { return state }}`,
   ['window', 'document', 'localStorage', 'setTimeout', 'clearTimeout'])
 
@@ -19,7 +19,7 @@ function boot(storage = new Map()) {
   const nodes = new Map()
   function el(id) {
     if (!nodes.has(id)) nodes.set(id, {
-      style: {}, value: '', open: false,
+      id, style: {}, value: '', open: false, setAttribute(k,v) { this[k] = v },
       get valueAsNumber() { return this.value === '' ? NaN : Number(this.value) },
       showModal() { this.open = true }, close() { this.open = false },
       select() {}, scrollIntoView() {}, querySelector() { return el('child') },
@@ -27,7 +27,7 @@ function boot(storage = new Map()) {
     return nodes.get(id)
   }
   const window = { scrollTo() {}, setInterval() {}, addEventListener() {} }
-  const document = { getElementById: el, addEventListener() {} }
+  const document = { getElementById: el, addEventListener() {}, querySelector: el }
   const localStorage = { getItem: k => storage.get(k), setItem: (k,v) => storage.set(k,v) }
   const app = start(window, document, localStorage, () => {}, () => {})
   return { app, el }
@@ -203,10 +203,116 @@ for (const [mode, n, size, participants] of [
     const report = app.eventRecap(data)
     assert.ok(report.complete)
     assert.equal(report.close, data.matches.length)
-    assert.equal(report.rows.reduce((sum,p) => sum + p.delta, 0), 0)
+    // Joint settlement conserves points before each player's final rounding.
+    assert.ok(report.joint)
+    assert.ok(Math.abs(report.rows.reduce((sum,p) => sum + (p.night-p.rating)/2, 0))<1e-7)
+    assert.ok(report.rows.every(p => p.live===Math.round((p.rating+p.night)/2)))
+    const classic = app.eventRecap({...data,settings:{...settings,ratingMode:'classic'}})
+    assert.equal(classic.rows.reduce((sum,p) => sum + p.delta, 0), 0)
     assert.ok(report.rows.every(p => p.played === games && p.games.at(-1).after === p.live))
   })
 }
+
+function configureRating(el,mode,weight) {
+  const select=el('f-ratingMode'),slider=el('f-ratingWeight')
+  select.value=mode
+  slider.value=String(weight)
+  select.oninput({stopPropagation(){}})
+  slider.oninput({stopPropagation(){}})
+  assert.equal(el('jointControls').hidden,mode==='classic')
+  assert.equal(el('classicNote').hidden,mode==='joint')
+  assert.equal(el('weightLabel').textContent,weight+'%')
+  assert.match(el('weightExample').innerHTML,new RegExp(String(1500+weight)))
+}
+
+test('实力榜切换算法和比例，重算不改变排阵、开赛分、历史或手动覆盖，预览与保存一致',async()=>{
+  const storage=new Map()
+  const {app,el}=boot(storage),h=app.handlers
+  const m=app.state.matches[0],id=app.mid(m)
+  assert.equal(app.state.settings.ratingMode,'joint')
+  assert.equal(app.state.settings.ratingWeight,50)
+  h.score(id)
+  h.setScore('0-21')
+  h.setScore('1-15')
+  const preview=el('outcome').innerHTML
+  assert.match(preview,/长期 Elo/)
+  assert.ok(!m.score)
+  h.scoreSave(id)
+  const ratings=app.elo(app.state)
+  for(const pid of app.ids(m))assert.ok(preview.includes('<b>'+ratings.pts.get(pid)+'</b>'))
+  app.state.overrides[m.a[0]]=1620
+  const before=structuredClone(app.state)
+  h.tab('strength')
+  assert.match(el('screen').innerHTML,/双打联合评分 · 50%/)
+  assert.match(el('screen').innerHTML,/当晚表现/)
+  for(const [mode,w] of [['joint',0],['joint',37],['classic',37],['joint',100]]){
+    h.ratingSetup()
+    configureRating(el,mode,w)
+    h.saveRatingSetup()
+    const stored=boot(storage).app.state
+    assert.deepEqual(stored,{...before,settings:{...before.settings,ratingMode:mode,ratingWeight:w}})
+    const row=app.elo(stored).byId.get(m.a[0])
+    if(mode==='joint'){
+      assert.equal(row.live,Math.round(row.rating+(row.night-row.rating)*w/100))
+    }else{
+      assert.equal(row.night,undefined)
+      assert.doesNotMatch(el('screen').innerHTML,/当晚表现/)
+    }
+    let out
+    app.capture(blob=>{out=blob})
+    h.csv('elo')
+    const csv=await out.text()
+    assert.match(csv,/当晚表现分/)
+    assert.equal(app.parseRosterTable(csv).find(p=>p.name===row.name).value,row.live)
+    h.backup()
+    const restored=boot()
+    await upload(restored.el('file'),await out.text())
+    restored.app.handlers.confirm()
+    assert.deepEqual(restored.app.state,stored)
+  }
+  for(const field of [{ratingMode:'unknown'},{ratingWeight:-1},{ratingWeight:12.4},{ratingWeight:101}]){
+    assert.throws(()=>app.checkState({...before,settings:{...before.settings,...field}}),/更新比例/)
+  }
+})
+
+test('旧活动保持经典 Elo，新建默认联合 50%，上一步保留选择，按旧规则结转一次',()=>{
+  const {app,el}=boot(),h=app.handlers
+  const old=app.state
+  delete old.settings.ratingMode
+  delete old.settings.ratingWeight
+  const m=old.matches[0]
+  m.score=[21,10]
+  old.overrides[m.a[0]]=1666
+  h.tab('strength')
+  assert.match(el('screen').innerHTML,/经典 Elo/)
+  const previous=app.elo(old).pts.get(m.a[1])
+  function fillFields(){
+    for(const [k,v] of Object.entries(app.proposal.settings))el('f-'+k).value=String(v)
+    el('f-trio').value='off'
+    el('#modal input[name=mode]:checked').value='similar'
+    el('fullCourts').checked=true
+  }
+  h.launch()
+  assert.equal(app.proposal.settings.ratingMode,'joint')
+  assert.equal(app.proposal.settings.ratingWeight,50)
+  assert.equal(app.proposal.entries.find(p=>p.id===m.a[0]).rating,1666)
+  assert.equal(app.proposal.entries.find(p=>p.id===m.a[1]).rating,previous)
+  fillFields()
+  configureRating(el,'joint',28)
+  h.choosePlayers()
+  assert.equal(app.proposal.settings.ratingWeight,28)
+  h.eventSettings()
+  assert.match(el('modal').innerHTML,/28%/)
+  fillFields()
+  h.choosePlayers()
+  h.eventDraw()
+  assert.match(el('modal').innerHTML,/双打联合评分 · 28%/)
+  h.eventStart()
+  assert.equal(app.state.settings.ratingWeight,28)
+  assert.equal(app.state.players.find(p=>p.id===m.a[1]).rating,previous)
+  assert.equal(app.eventRecap(app.state.history[0]).rule,'经典 Elo')
+  assert.equal(app.elo(app.state.history[0]).pts.get(m.a[1]),previous)
+})
 
 test('快捷填分、平局拒绝、改分与撤销都可重载，Elo 和排名随结果重算', () => {
   const storage = new Map()

@@ -19,7 +19,8 @@
     } finally {clearTimeout(timeout)}
   }
   const titleOf = data => '<div class="roomTitle"><strong>'+esc(data.settings.title)+'</strong><small>'+
-    (data.settings.date?esc(data.settings.date)+'　':'')+data.players.length+' 人　·　已记 '+data.matches.filter(m=>m.score).length+' / '+data.matches.length+' 场</small></div>'
+    (data.settings.date?esc(data.settings.date)+'　':'')+data.players.length+' 人　·　已记 '+data.matches.filter(m=>m.score).length+' / '+data.matches.length+' 场</small>'+
+    '<small>评分规则　'+esc(ratingLabel(data.settings))+'</small></div>'
   const localGet = k=>{try{return localStorage.getItem(k)}catch{return null}}
   const localSet = (k,v)=>{try{localStorage.setItem(k,v); return true}catch{return false}}
   const whoKey = ()=> 'yuju:player:'+room.id
@@ -56,8 +57,9 @@
     const info=await owned()
     if(!info)return
     dialog('开启多人记分',titleOf(state)+
-      '<p class="ask">将本次对阵、参赛名单、开赛 Elo 和已有比分保存到云端，生成一个邀请链接。其他活动和本机球员库不会上传。</p>'+
-      '<p class="hint">拿到链接的人都能查看全员战绩，给未记分的场次报分。只有你可以更正或清除已提交的比分。共享期间对阵固定，建议使用昵称。</p>',
+      '<p class="ask">共享后，对阵和评分规则固定。需要调整评分时，请先回到「Elo 实力榜」修改。</p>'+
+      '<p class="ask">本次对阵、参赛名单、开赛 Elo、评分规则和已有比分将保存到云端。其他活动、以往群赛和本机球员库不会上传。</p>'+
+      '<p class="hint">拿到链接的人都能查看本次全员战绩，给未记分的场次报分。只有你可以更正或清除已提交的比分。建议使用昵称。</p>',
       foot('createShared','创建共享活动','users'))
   }
   async function createShared(){
@@ -115,14 +117,14 @@
       item('inviteTeam','邀请球友','查看二维码、复制活动链接','users')+
       item('toggleTeam',room.locked?'恢复记分':'暂停记分',room.locked?'恢复所有人的报分权限':'全员只读，赛后可保留成绩供大家查看',room.locked?'unlock':'lock')+
       item('useTeam','保存到本机排阵','复制最新成绩，方便下次使用更新后的 Elo','calendar')+
-      item('backup','下载活动备份','保存本次赛程、比分及开赛 Elo','download')+
+      item('backup','下载活动备份','保存本次赛程、比分、开赛 Elo 和评分规则','download')+
       item('roomsList','我的共享活动','查看或切换自己发起的比赛','list')+
       item('rotateTeam','更换邀请链接','原链接立即失效，需要重新邀请球友','refresh')+
       item('deleteTeam','删除云端活动','无法恢复，建议先下载备份','bin','danger'),
       btn('homeDraft','返回本机排阵','','btn push')+btn('close','关闭','','btn primary'))
   }
   function useTeam(){
-    ask('保存到本机排阵','把当前云端数据复制到本机。本机原赛程会归档，复制后两边独立记分。后续要继续多人记分，请从「我的活动」打开共享赛程。',safe(async()=>{
+    ask('保存到本机排阵','副本保留云端比分和评分规则（'+ratingLabel(state.settings)+'）。本机原赛程会归档，复制后两边独立记分。后续要继续多人记分，请从「我的活动」打开共享赛程。',safe(async()=>{
       const currentRoom=await api({action:'get',...credential})
       const prev=readData()
       const next=checkState({...currentRoom.data,priorResults:prev.priorResults,book:prev.book,history:[snapshotOf(prev),...prev.history]})
@@ -175,12 +177,16 @@
       '<div>'+btn('teamInfo','记分说明','info','plain')+(isHost()?btn('roomsList','我的活动','list','plain'):btn('homeDraft','返回首页','','plain'))+'</div>'
     if(tab==='mine')personalPanel()
     if(tab==='strength'){
-      $('screen').querySelector('.rosterTip').textContent='点球员姓名查看每一场的搭档、对手和 Elo 变化。'
-      $('screen').querySelector('.caption').textContent='Elo 随比分更新，本次对阵保持不变。'
+      const tip=$('screen').querySelector('.rosterTip'),note=$('screen').querySelector('.tablewrap.power + .caption')
+      if(tip)tip.textContent='点球员姓名查看搭档、对手和实力记录。'
+      if(note)note.textContent='所有设备根据已提交的比分同步重算。本次对阵、开赛分和评分规则固定。'
     }
   }
   function teamInfo(){
-    dialog('多人记分说明','<div class="help"><h3>大家共用一份赛程</h3><p>前台页面约每 4 秒检查更新。点同步时间可手动刷新。请在网络正常时提交，以显示已同步为准。</p><h3>谁能记分</h3><p>持邀请链接的球友可查看全员成绩、填报未记分的比赛。选名字只用来筛选个人视图。比分以首次成功提交为准，改分或撤销请找发起人。</p><h3>排阵和 Elo</h3><p>对阵使用开赛分，成绩和 Elo 按轮次重算。共享活动不接受重新排阵。</p></div>',btn('close','知道了','','btn primary'))
+    const rule=isJoint(state.settings)
+      ? '根据已记分的比赛联合估计本次表现，按更新比例将表现分与开赛分的差额计入长期 Elo。'
+      : '按轮次逐场重算 Elo。'
+    dialog('多人记分说明','<div class="help"><h3>大家共用一份赛程</h3><p>前台页面约每 4 秒检查更新。点同步时间可手动刷新。请在网络正常时提交，以显示已同步为准。</p><h3>谁能记分</h3><p>持邀请链接的球友可查看全员成绩、填报未记分的比赛。选名字只用来筛选个人视图。比分以首次成功提交为准，改分或撤销请找发起人。</p><h3>'+esc(ratingLabel(state.settings))+'</h3><p>'+rule+'各设备共用同一规则，共享期间对阵和评分设置均已固定。</p></div>',btn('close','知道了','','btn primary'))
   }
   function chooseMe(){
     dialog('选择我的名字','<p class="caption">仅用于本机筛选赛程和数据，随时可以切换。</p><div class="teamNames">'+
@@ -205,6 +211,8 @@
       '<div class="actions">'+btn('myDetail','个人复盘','pulse','btn')+'</div></div>'+
       '<div class="myStats">'+value('已赛 / 总场',stats.played+' / '+games.length)+value('胜 / 负',stats.win+' / '+stats.loss)+
       value('净胜分',signed(stats.diff))+value('最新 Elo',power.live)+'</div>'+
+      '<p class="myRating"><span>'+esc(ratingLabel(state.settings))+'</span><span>开赛 '+p.rating+
+        (isJoint(state.settings)&&power.played?'　表现 '+power.night.toFixed(1):'')+'　变化 '+signed(power.delta)+'</span></p>'+
       '<div class="myTip">'+icon(next?'clock':'check',19)+(next?'下一场待记分 · 第 '+(next.r+1)+' 轮　'+slotLabel(next.r,state.settings,pl)+'　'+(next.c+1)+' 号场':'你的比赛已全部记分')+'</div>'+
       '<div class="myGames">'+games.map(m=>{
         const left=m.a.includes(p.id), mates=(left?m.a:m.b).filter(x=>x!==p.id), others=left?m.b:m.a
@@ -234,12 +242,12 @@
     if(room.locked||m.score&&!isHost()){
       const text=m.score?'比分已确认。如需更正，请联系发起人。':'当前只读，发起人恢复记分后可提交比分。'
       dialog('第 '+(m.r+1)+' 轮 · '+(m.c+1)+' 号场',
-        '<div class="scoreRead">'+[m.a,m.b].map((g,i)=>'<div><b>'+esc(names(g))+'</b><strong>'+(m.score?.[i]??'—')+'</strong></div>').join('')+'</div><p class="ask">'+text+'</p>',btn('close','关闭','','btn primary'))
+        '<div class="scoreRead">'+[m.a,m.b].map((g,i)=>'<div><b>'+esc(names(g))+'</b><strong>'+(m.score?.[i]??'—')+'</strong></div>').join('')+'</div><p class="caption">'+esc(ratingLabel(state.settings))+'</p><p class="ask">'+text+'</p>',btn('close','关闭','','btn primary'))
       return
     }
     edit={id,rev:m.rev}
     baseScore(id)
-    $('modal').querySelector('.caption').textContent=isHost()?'保存后将同步全员排名和 Elo，对阵不变。':'请核对左右两队和比分。提交后，只有发起人能更正。'
+    $('modal').querySelector('.caption').textContent=ratingLabel(state.settings)+'　'+(isHost()?'保存后将同步全员排名和 Elo，对阵不变。':'请核对左右两队和比分。提交后，只有发起人能更正。')
     $('modal').querySelector('[data-action="scoreSave"] span').textContent='提交比分'
   }
   async function scorePost(id,clear=false){
@@ -298,7 +306,7 @@
       document.body.className='sharedRoom'+(isHost()?' teamOwner':' teamGuest')
       document.title=state.settings.title+' · 羽局'
       // No local mutations in a shared room. The server independently enforces every write.
-      for(const k of ['launch','settings','restore','priorImport','priorOnly','edit','tune','lock','smart','planTime','history','liveApply','liveReset','undo'])handlers[k]=teamInfo
+      for(const k of ['launch','settings','restore','priorImport','priorOnly','edit','tune','ratingSetup','saveRatingSetup','lock','smart','planTime','history','liveApply','liveReset','undo'])handlers[k]=teamInfo
       handlers.liveInfo=teamInfo
       $('file').disabled=true
       $('priorFile').disabled=true

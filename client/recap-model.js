@@ -1,14 +1,17 @@
-// All predictions use the event's frozen ratings. The Elo ledger separately
-// replays the scored fixtures in their scheduled order.
+// Difficulty and predictions always use opening ratings, even in a live recap.
 function eventRecap(data){
  const {players,matches,settings}=data
- const ratings=openingRatings(players),ledger=elo(data)
+ const ratings=openingRatings(players),ledger=elo(data),joint=isJoint(settings)
  const baseline=players.reduce((s,p)=>s+p.rating,0)/players.length
  const schedule=settings.flex>0||settings.fill==='play'||settings.fill==='rest'?plan(players.length,settings):undefined
  const slots=schedule?schedule.slots:timeline(settings)
- const rows=ranking(data,'win').map(p=>({...p,live:ledger.pts.get(p.id),delta:ledger.pts.get(p.id)-p.rating,games:[]}))
+ const rows=ranking(data,'win').map(p=>{
+  const {live,night}=ledger.byId.get(p.id)
+  return {...p,live,delta:live-p.rating,...(joint?{night}:{}),games:[]}
+ })
  const byId=new Map(rows.map(p=>[p.id,p]))
- const report={baseline,done:0,total:matches.length,close:0,upsets:0,margin:0,rows,byId,schedule}
+ const report={baseline,done:0,total:matches.length,close:0,upsets:0,margin:0,rows,byId,schedule,
+  joint,rule:ratingLabel(settings),weight:joint?ratingWeight(settings):null}
  const fixtures=matches.slice().sort((a,b)=>a.r-b.r||a.c-b.c)
  for(const m of fixtures){
   const teams=[m.a,m.b],means=teams.map(t=>teamMean(t,ratings)),type=gameType(m,players)
@@ -24,16 +27,15 @@ function eventRecap(data){
   for(const [side,team] of teams.entries()){
    const chance=chances[side],other=1-side,oppMean=means[other]
    const won=scored?m.score[side]>m.score[other]:null
-   const move=scored?ledger.log.get(mid(m)).move*(side?-1:1):null
+   const log=ledger.log.get(mid(m)),move=scored?log.move*(side?-1:1):null
    for(const [index,id] of team.entries()){
     const partners=team.filter(x=>x!==id),partner=partners[0],mate=teamMean(partners,ratings)
     const burden=100*odds(oppMean,(baseline+mate*partners.length)/team.length)
-    const log=ledger.log.get(mid(m))
     byId.get(id).games.push({
      id:mid(m),r:m.r,c:m.c,type,offset:slots[m.r].offset,partner,partners,mate,others:teams[other].slice(),
      oppMean,ownMean:means[side],chance,burden,scored,won,close,underdog:chance<=.45,
      points:scored?m.score[side]:null,against:scored?m.score[other]:null,
-     move,after:scored?log.before[side*team.length+index]+move:null
+     move,after:scored&&!joint?log.before[side*team.length+index]+move:null
     })
    }
   }
@@ -59,6 +61,8 @@ function eventRecap(data){
  }
  for(const p of rows){
   const played=p.games.filter(g=>g.scored)
+  // A joint fit has one settlement, with no intermediate rating trajectory.
+  if(joint&&played.length)played.at(-1).after=p.live
   Object.assign(p,summarize(played))
   p.plan=summarize(p.games)
   p.surplus=p.played?p.win-p.expected:null

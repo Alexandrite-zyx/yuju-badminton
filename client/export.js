@@ -44,8 +44,9 @@ function scheduleRows({settings:s,players,matches}){
 function downloadCSV(kind){
  const board=kind==='rank'
  const rows=kind==='elo'?[['排名','姓名','性别','开赛 Elo','已赛','胜','负','变化','最新 Elo','以往群赛胜场','以往群赛负场','以往群赛胜分合计',
-   '首次名次','首次胜','首次负','首次胜分','第二次名次','第二次胜','第二次负','第二次胜分','第二次组别'],
-   ...sheet.rows.map(p=>[p.place,p.name,p.gender==='F'?'女':'男',p.rating,p.played,p.win,p.loss,p.delta,p.live,...priorColumns(p)])]:board?[['排名','球员','已赛','胜场','负场','胜率','得分','失分','净胜分'],...ranking(state,order).map(p=>[p.rank,p.name,p.played,p.win,p.loss,p.played?(p.rate*100).toFixed(1)+'%':'—',p.points,p.against,p.diff])]:
+   '首次名次','首次胜','首次负','首次胜分','第二次名次','第二次胜','第二次负','第二次胜分','第二次组别','评分模式','更新比例','当晚表现分'],
+   ...sheet.rows.map(p=>[p.place,p.name,p.gender==='F'?'女':'男',p.rating,p.played,p.win,p.loss,p.delta,p.live,...priorColumns(p),
+     ...isJoint(state.settings)?['双打联合评分',ratingWeight(state.settings)+'%',p.played?p.night.toFixed(1):'']:['经典 Elo','','']])]:board?[['排名','球员','已赛','胜场','负场','胜率','得分','失分','净胜分'],...ranking(state,order).map(p=>[p.rank,p.name,p.played,p.win,p.loss,p.played?(p.rate*100).toFixed(1)+'%':'—',p.points,p.against,p.diff])]:
  scheduleRows(state)
  download(csvBlob(rows),kind==='elo'?'Elo明细.csv':board?'个人排名.csv':'全部赛程.csv')
 }

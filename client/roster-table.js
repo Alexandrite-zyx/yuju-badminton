@@ -2,7 +2,7 @@
 // in place so a missing first event cannot shift the second event into it.
 function parseRosterTable(text){
  const full=['排名','姓名','性别','开赛elo','已赛','胜','负','变化','最新elo','以往群赛胜场','以往群赛负场','以往群赛胜分合计',
-   '首次名次','首次胜','首次负','首次胜分','第二次名次','第二次胜','第二次负','第二次胜分','第二次组别']
+   '首次名次','首次胜','首次负','首次胜分','第二次名次','第二次胜','第二次负','第二次胜分','第二次组别','评分模式','更新比例','当晚表现分']
  const short=['姓名','性别','最新elo',...full.slice(9,12)]
  const rows=[],names=new Set()
  let order
@@ -21,7 +21,7 @@ function parseRosterTable(text){
      }
    }else cells=line.trim().replace(/(最新|开赛)\s+elo/ig,'$1Elo').split(/[\s，、]+/)
    const n=cells.length
-   if(![1,2,3,6,12,21].includes(n))fail('列数不正确。请粘贴姓名、性别、Elo 或完整的 Elo 明细表。')
+   if(![1,2,3,6,12,21,24].includes(n))fail('列数不正确。请粘贴姓名、性别、Elo 或完整的 Elo 明细表。')
    if(!order&&!rows.length&&cells.includes('姓名')){
      const keys=cells.map(x=>x.replace(/\s/g,'').toLowerCase())
      if(n<=6){
@@ -44,7 +44,8 @@ function parseRosterTable(text){
      number(cells[0],'排名',1)
      number(cells[3],'开赛 Elo',-50000,50000)
      for(const j of [4,5,6,7])number(cells[j],full[j],j===7?-1000000:0)
-     cells=[cells[1],cells[2],...cells.slice(8)]
+     // Import the settled Elo and history only. Never blend the performance twice.
+     cells=[cells[1],cells[2],...cells.slice(8,21)]
    }
    const [name,sex,value]=cells
    if(!name||name.length>16||/[\u0000-\u001f]/.test(name))fail('姓名无效，请填写 1 至 16 个字符。')

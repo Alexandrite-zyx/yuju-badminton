@@ -1,6 +1,7 @@
 // 离线分享图。过长的赛程先等比缩小，仍无法清晰阅读时交给 CSV。
 function poster(kind){
   const isElo=kind==='elo',board=isElo||kind==='rank', {matches,players,settings:s}=state
+  const joint=isElo&&isJoint(s)
   const p=plan(players.length,s),done=matches.filter(m=>m.score).length
   const rounds=range(p.rounds).map(r=>matches.filter(m=>m.r===r).sort((a,b)=>a.c-b.c))
   const paced=!board&&(s.flex>0||typeof hasPace==='function'&&hasPace(s))&&p.slots?.length>=p.rounds
@@ -108,7 +109,7 @@ function poster(kind){
   label(isElo?'个人 Elo 实力榜':board?'个人排行榜':scheduleTitle,253,64,32,600,'#d6fdb1',296,'left')
   label(s.title,47,151,59,700,'white',712,'left')
   const status=done===0?'尚未开赛':done===matches.length?'最终排名':'暂定排名'
-  const sub=isElo?(done?'按最新 Elo 排序':'按开赛 Elo 排序'):board?status+' · 按'+orders[order]+'排序':preferenceLabel(s)+' · '+courtLabel(s)
+  const sub=isElo?ratingLabel(s):board?status+' · 按'+orders[order]+'排序':preferenceLabel(s)+' · '+courtLabel(s)
   label(sub+' · 已完成 '+done+' / '+matches.length+' 场',51,218,29,500,'#ddf9f0',685,'left')
   card(266,130+infoHeight)
   const values=[
@@ -220,8 +221,8 @@ function poster(kind){
     const sortKey=isElo?'live':order
     const cols=isElo?[
       ['place','排名',96,76],['name','球员',163,196],['rating','开赛分',420,104],
-      ['played','已赛',533,92],['win','胜',630,78],['loss','负',709,78],
-      ['delta','变化',815,115],['live','最新分',958,130]
+      joint?['night','表现分',536,116]:['played','已赛',533,92],['win','胜',636,72],['loss','负',709,72],
+      ['delta','变化',815,115],['live',joint?'长期分':'最新分',958,130]
     ]:[
       ['rank','排名',96,80],['name','球员',154,190],['played','已赛',391,74],
       ['win','胜',465,66],['loss','负',535,66],['rate','胜率',640,124],
@@ -239,6 +240,7 @@ function poster(kind){
       if(medal)rect(69,cy-27,54,54,medal[0],27)
       for(const [k,,x,w] of cols){
         let v=p[k]
+        if(k==='night')v=p.played?v.toFixed(1):'—'
         if(k==='rate')v=p.played?(100*p.rate).toFixed(1)+'%':'—'
         if(k==='diff'&&v>0)v='+'+v
         const place=k==='rank'||k==='place'
@@ -271,7 +273,7 @@ function poster(kind){
   const gaps=paced?p.slots.slice(1).map((x,r)=>x.offset-p.slots[r].offset-p.slots[r].play):[]
   const minGap=Math.min(...gaps),maxGap=Math.max(...gaps)
   const spacing=gaps.length?' · 轮间 '+(minGap===maxGap?minGap:minGap+'–'+maxGap)+' 分钟':paced?'':' · 间隔 ≥ '+s.gap+' 分钟'
-  const note=isElo?'变化为最新分减去开赛分，同分并列。':board?'同分依次比较'+tie+'，相同则并列':'每场 '+minutes+' 分钟'+spacing+run+' · 均分按开赛 Elo 计算'
+  const note=joint?'按长期分排名，变化为长期分减去开赛分，同分并列。':isElo?'按最新分排名，变化为最新分减去开赛分，同分并列。':board?'同分依次比较'+tie+'，相同则并列':'每场 '+minutes+' 分钟'+spacing+run+' · 均分按开赛 Elo 计算'
   label(note,48,H-45,25,500,dim,718,'left')
   const now=new Date(),pad=n=>String(n).padStart(2,'0')
   const stamp=pad(now.getMonth()+1)+'/'+pad(now.getDate())+' '+pad(now.getHours())+':'+pad(now.getMinutes())

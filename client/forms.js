@@ -83,8 +83,52 @@ function smartPreview(){
 function field(key,title,type,value,attrs=''){
  return `<label>${title}<input id="f-${key}" type="${type}" value="${esc(value)}" ${attrs}></label>`
 }
+function ratingExample(weight){
+ return `例如开赛 1500 分、当晚表现 1600 分，长期 Elo 更新为 <b>${1500+weight}</b> 分。`
+}
+function ratingControls(s){
+ const w=ratingWeight(s),joint=isJoint(s)
+ return `<div class="ratingControls">
+ <label class="ratingSelect"><b>评分方式</b><select id="f-ratingMode">${options({joint:'双打联合评分',classic:'经典 Elo'},joint?'joint':'classic')}</select></label>
+ <div id="jointControls" ${joint?'':'hidden'}>
+ <p>结合本次所有已记分比赛的搭档、对手与胜负，估算每个人的当晚表现。</p>
+ <div class="ratingRange"><label for="f-ratingWeight"><b>长期分更新比例</b></label><output id="weightLabel" for="f-ratingWeight">${w}%</output></div>
+ <input id="f-ratingWeight" type="range" min="0" max="100" step="1" value="${w}" aria-valuetext="${w}%">
+ <div class="weightScale"><span>0% 保留开赛分</span><span>100% 采用表现分</span></div>
+ <p id="weightExample">${ratingExample(w)}</p>
+ </div>
+ <p id="classicNote" ${joint?'hidden':''}>按赛程顺序逐场更新。双方均分相同时，胜方每人加 12 分，负方每人减 12 分。</p></div>`
+}
+function readRatings(){
+ return {ratingMode:$('f-ratingMode').value,ratingWeight:$('f-ratingWeight').valueAsNumber}
+}
+function refreshRatings(){
+ const s=readRatings(),joint=isJoint(s),w=ratingWeight(s)
+ $('jointControls').hidden=!joint
+ $('classicNote').hidden=joint
+ $('weightLabel').textContent=w+'%'
+ $('f-ratingWeight').setAttribute('aria-valuetext',w+'%')
+ $('weightExample').innerHTML=ratingExample(w)
+}
+function bindRatingControls(){
+ $('f-ratingMode').oninput=$('f-ratingWeight').oninput=e=>{
+   // These fields don't affect capacity or the availability of pacing changes.
+   e.stopPropagation()
+   refreshRatings()
+ }
+}
+function ratingSetup(){
+ dialog('评分设置',ratingControls(state.settings)+
+   '<p class="caption">应用后按本次已有比分重算实力榜，保留赛程、开赛分和手动指定的下次开赛分。历史活动不受影响。</p>',
+   foot('saveRatingSetup','应用设置','check'))
+ bindRatingControls()
+}
+function saveRatingSetup(){
+ const settings={...state.settings,...readRatings()}
+ commit({...state,settings},'已应用'+ratingLabel(settings)+'，赛程不变',true,true)
+}
 function getSettings(){
- const s={...pickedPreferences(),trio:$('f-trio').value||'off'}
+ const s={...pickedPreferences(),...readRatings(),trio:$('f-trio').value||'off'}
  for(const k of ['start','title','date'])s[k]=$('f-'+k).value.trim()
  for(const k of ['duration','play','gap','courts','target','maxRun'])s[k]=$('f-'+k).valueAsNumber
  if($('fixedFields').hidden)setPeriods(s,periodRows())
@@ -109,7 +153,8 @@ function settingsFields(s){
  <label class="trioPicker"><b>3v3 赛制</b><select id="f-trio" aria-label="3v3 赛制">${options(tripleModes,s.trio||'off')}</select><small>3v3 占用独立轮次，按一场计入总场数、排名和 Elo。其余轮次为双打。</small></label>
  <input type="hidden" id="f-fill" value="${paceMode(s.fill)}">
  <div id="estimate" aria-live="polite"></div>
- <h3 class="fieldTitle">排阵偏好</h3>${modePicker(s)}`
+ <h3 class="fieldTitle">排阵偏好</h3>${modePicker(s)}
+ <h3 class="fieldTitle">实力分设置</h3>${ratingControls(s)}`
 }
 function settingsForm(){
  paceContext='edit';paceUndo=null
@@ -118,6 +163,7 @@ function settingsForm(){
  ${dirty?'<p class="hint">保存时会同时应用新的球员名单。</p>':''}
  ${settingsFields(s)}
  </div>`,btn('history','历史活动','clock','plain push')+foot('saveSettings','保存并生成','check'),true)
+ bindRatingControls()
  $('fields').oninput=e=>{if(e?.target)paceUndo=null;estimate()};estimate()
 }
 function updateEvent(ps,s,fresh=false){
@@ -154,7 +200,7 @@ function updateEvent(ps,s,fresh=false){
  }else apply(fresh)
 }
 function validateRoster(){
- const names=new Set()
+ const names=new Set(),known=tally(state)
  if(!num(draft.length,4,64))throw Error('请安排 4 至 64 名球员。')
  return draft.map((p,i)=>{
    const name=p.name.trim()
@@ -164,7 +210,7 @@ function validateRoster(){
    if(!num(p.rating,-50000,50000))throw Error(name+' 的初始 Elo 必须是整数。')
    names.add(name)
    if(!player(p.id)&&p.rating===1500&&!p.manual){
-     const previous=tally(state).get(name)||recordFor({name})
+     const previous=known.get(name)||recordFor({name})
      if(previous)return {id:p.id,name,gender:p.gender,rating:previous.rating}
    }
    return {...p,name}
@@ -216,7 +262,7 @@ function parseBatch(){
 Object.assign(handlers,{
  edit:editMatch,editPreview,smart,smartPreview,
  apply:()=>commit(preview,'排阵已应用，可点撤销恢复',true),
- settings:settingsForm,
+ settings:settingsForm,ratingSetup,saveRatingSetup,
  saveSettings:()=>updateEvent(tab==='players'?validateRoster():state.players,getSettings()),
  bulk,parse:parseBatch,priorOnly:()=>previewPrior(parseRosterTable($('batch').value).flatMap(p=>p.prior?[p.prior]:[])),add:()=>{
    if(draft.length>=64)return say('最多支持 64 人')

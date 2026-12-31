@@ -26,7 +26,7 @@ function archiveSummary({settings:s,players,matches,savedAt},pl){
    const excess=minutes>s.duration?' · 超出预约 '+(minutes-s.duration)+' 分钟':''
    timing=`<small>${booking}预计 ${time(s,minutes)} 结束${excess}</small>`
  }
- return `<small>${when}</small>${timing}<span>${players.length} 人 · ${esc(courtLabel(s))} · 已记分 ${matches.filter(m=>m.score).length} / ${matches.length} 场</span>`
+ return `<small>${when}</small>${timing}<span>${players.length} 人 · ${esc(courtLabel(s))} · 已记分 ${matches.filter(m=>m.score).length} / ${matches.length} 场</span><small>${ratingLabel(s)}</small>`
 }
 function archiveList(){
  const archive=state.history||[]
@@ -66,7 +66,7 @@ function archiveDetail(id,games){
      <span>${signed(p.diff)}</span><span>${p.rating}</span><strong>${final.get(p.id)}</strong></div>`
    content=`<div class="archiveRank archiveLabels"><span>排名</span><span>球员</span><span>胜–负</span><span>净胜</span><span>开赛</span><span>赛后</span></div>
      ${ranking(event,'win').map(row).join('')}
-     <p class="caption">只计入已保存的比分。开赛和赛后两列为这次活动的 Elo 分数。</p>`
+     <p class="caption">只计入已保存的比分。${isJoint(s)?'赛后列为按本次更新比例折算的长期分。可在赛后复盘查看表现分。':'开赛和赛后两列为这次活动的 Elo 分数。'}</p>`
  }
  dialog(s.title,body+content,btn('history','返回历史活动','list','btn'),true)
 }

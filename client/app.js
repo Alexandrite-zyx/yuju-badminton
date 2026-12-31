@@ -60,14 +60,15 @@ function person(id,small=false,points=opening.get(id)){
 }
 function card(m){
  const id=mid(m),type=gameType(m),sc=m.score
- const info=sheet.log.get(id)
+ const info=sheet.log.get(id),joint=isJoint(state.settings)
+ const move=joint?Number(info.move.toFixed(1)):info.move
  const a=teamMean(m.a,opening),b=teamMean(m.b,opening),fmt=x=>Number(x.toFixed(1))
  const p=Math.round(100*odds(a,b))
  return `<article class="courtCard ${m.a.length>2?'trioCard':''}">
  <div class="cardTop">${icon('court',21)}<h3>${m.c+1} 号场</h3><span class="tag ${type==='混双'?'mix':''}">${type}</span>
  <div class="actions">${sc?`<span class="scored">${icon('check',15)}已结束</span>`:ib('lock',m.lock?'lock':'unlock',id,m.lock?'解锁本场':'锁定本场',m.lock?'locked':'')+ib('edit','edit',id,'修改对阵')}</div></div>
  <div class="teams">${[m.a,m.b].map(team=>'<div class="team">'+team.map(pid=>person(pid)).join('')+'</div>').join(sc?`<div class="scoreline"><b class="${sc[0]>sc[1]?'win':''}">${sc[0]}</b> : <b class="${sc[1]>sc[0]?'win':''}">${sc[1]}</b></div>`:'<span class="vs">VS</span>')}</div>
- <div class="compare">${sc?`<b class="${info.move>0?'up':'down'}">${signed(info.move)}</b><span>每人 Elo 变化</span><b class="${info.move<0?'up':'down'}">${signed(-info.move)}</b>`:`<span>均分 ${fmt(a)}</span><strong title="按两队平均 Elo 估算的胜率">${p}% <i>·</i> ${100-p}%</strong><span>均分 ${fmt(b)}</span>`}</div>
+ <div class="compare">${sc?`<b class="${hue(move)}">${signed(move)}</b><span>${joint?'本场每人分摊':'每人 Elo 变化'}</span><b class="${hue(-move)}">${signed(-move)}</b>`:`<span>均分 ${fmt(a)}</span><strong title="按两队平均 Elo 估算的胜率">${p}% <i>·</i> ${100-p}%</strong><span>均分 ${fmt(b)}</span>`}</div>
  ${m.a.length===4?'<p class="trioHelp">首发前三人。总分每增加 4 分，两队各换 1 人。第 4 人先上，按 1、2、3、4 的顺序轮休。</p>':''}
  ${btn('score',sc?'修改比分':'录入比分',sc?'edit':'score','btn scoreBtn '+(sc?'replay':''),id)}</article>`
 }
@@ -175,7 +176,7 @@ function scoreForm(id){
  dialog(`第 ${m.r+1} 轮 · ${m.c+1} 号场 · ${gameType(m)}`,`<div class="scoreForm">${[m.a,m.b].map((team,i)=>`<div class="scoreSide"><strong>${esc(names(team))}</strong>
  <input type="number" aria-label="${i?'右':'左'}队比分" id="score${i}" inputmode="numeric" min="0" max="999" placeholder="0" value="${m.score?.[i]??''}">
  <div class="scorePresets" role="group" aria-label="${i?'右':'左'}队快捷填分">${scorePresets.map(n=>`<button type="button" id="preset-${i}-${n}" data-action="setScore" data-id="${i}-${n}" aria-label="${i?'右':'左'}队 ${n} 分" aria-controls="score${i}" aria-pressed="false">${n}</button>`).join('')}</div>
- <div>${ib('decrement','minus',i,'减 1 分')}${ib('increment','plus',i,'加 1 分')}</div></div>`).join('<strong class="colon">:</strong>')}</div><div id="outcome" class="hint"></div><p class="caption">按赛前两队均分计算 Elo。保存后锁定本场，按轮次重新计算成绩和实力分。已排好的其他对阵不变。</p>`,
+ <div>${ib('decrement','minus',i,'减 1 分')}${ib('increment','plus',i,'加 1 分')}</div></div>`).join('<strong class="colon">:</strong>')}</div><div id="outcome" class="hint"></div><p class="caption">${isJoint(state.settings)?ratingLabel(state.settings)+'。保存后结合全部比分重算，其他球员的长期分也可能变化。':'经典 Elo 按赛前两队均分逐场更新。'}保存后锁定本场，已排好的其他对阵不变。</p>`,
  (m.score?btn('unscore','清除比分','','plain danger push',id):'')+foot('scoreSave','保存比分','check',id))
  function refreshScores(){
   for(const i of [0,1])for(const n of scorePresets){
@@ -250,7 +251,7 @@ const handlers={
   if(m.score)return
   m.lock=!m.lock;undoState=null;save();render();say(m.lock?'已锁定，智能重排会保留本场':'已解锁本场')
  },
- undo:()=>commit(undoState,'已恢复上次排阵'),
+ undo:()=>commit(undoState,'已撤销上次调整'),
  help
 }
 for(const [action,delta] of [['increment',1],['decrement',-1]])handlers[action]=i=>{
